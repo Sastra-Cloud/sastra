@@ -88,6 +88,16 @@ describe("donation security-check return path", () => {
     }
     expect(mocks.select).not.toHaveBeenCalled();
   });
+
+  it("returns to the book series or exact source review after assurance", async () => {
+    mocks.authSession.mockResolvedValue({ ...activeSession, user: { ...activeSession.user, role: "admin" } });
+    vi.mocked(isAdminAssured).mockResolvedValue(false);
+    const id = "123e4567-e89b-42d3-a456-426614174000";
+    const path = `/donations?series=${id}&assignment=${id}`;
+    await expect(requireDonationAdmin(path)).rejects.toMatchObject({ digest: expect.stringContaining(encodeURIComponent(path)) });
+    await expect(requireDonationAdmin(`/book-series/${id}`)).rejects.toMatchObject({ digest: expect.stringContaining(encodeURIComponent(`/book-series/${id}`)) });
+    await expect(requireDonationAdmin(path + "&next=evil")).rejects.toMatchObject({ digest: expect.stringContaining("next=%2Fdonations") });
+  });
 });
 
 describe("API routes use the active application session", () => {

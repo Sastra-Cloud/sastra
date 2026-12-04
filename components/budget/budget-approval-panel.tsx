@@ -17,7 +17,9 @@ import { toast } from "sonner";
 
 import { createBudgetApprovalRequest } from "@/lib/budget/approval-actions";
 import { ApprovalDecisionControls } from "@/components/budget/approval-decision-controls";
+import { ApprovalOverrideControls } from "@/components/budget/approval-override-controls";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -44,6 +46,7 @@ type Assignment = {
 
 type Round = {
   id: string;
+  fingerprint: string;
   requesterName: string;
   dueDate: string;
   currency: string;
@@ -51,6 +54,9 @@ type Round = {
   status: "pending" | "approved" | "changes_requested" | "superseded";
   supersededFromStatus: "pending" | "approved" | "changes_requested" | null;
   approvedAt: string | null;
+  overriddenByName: string | null;
+  overriddenAt: string | null;
+  overrideReason: string | null;
   supersededAt: string | null;
   createdAt: string;
   assignments: Assignment[];
@@ -64,10 +70,10 @@ function money(value: string, currency: string) {
   }).format(Number(value) || 0);
 }
 
-function decisionLabel(decision: Assignment["decision"]) {
+function decisionLabel(decision: Assignment["decision"], overridden = false) {
   if (decision === "approved") return "Approved";
   if (decision === "changes_requested") return "Changes requested";
-  return "Waiting";
+  return overridden ? "Not needed" : "Waiting";
 }
 
 function DecisionIcon({ decision }: { decision: Assignment["decision"] }) {
@@ -85,6 +91,7 @@ export function BudgetApprovalPanel({
   quotationDownloadHref,
   hasPrintOptions = false,
   canManage,
+  canOverride = false,
   currentUserId,
   todayIso,
   defaultDueDate,
@@ -99,6 +106,8 @@ export function BudgetApprovalPanel({
   quotationDownloadHref?: string;
   hasPrintOptions?: boolean;
   canManage: boolean;
+  /** Super admins may approve a round without waiting for every approver. */
+  canOverride?: boolean;
   currentUserId: string;
   todayIso: string;
   defaultDueDate: string;
@@ -154,6 +163,8 @@ export function BudgetApprovalPanel({
       (assignment) => assignment.decision === "approved",
     ).length ?? 0;
   const needsYourDecision = currentAssignment?.decision === "pending" && active?.status === "pending";
+  const overridden = Boolean(active?.overriddenAt);
+  const kind = quotationId ? "proposal" : "budget";
 
   return (
     <Card
@@ -200,7 +211,7 @@ export function BudgetApprovalPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium">
                     {active.status === "approved"
-                      ? quotationId ? "Proposal approved" : "Budget approved"
+                      ? `${quotationId ? "Proposal" : "Budget"} approved${overridden ? " by super admin" : ""}`
                       : active.status === "changes_requested"
                         ? quotationId
                           ? "Proposal revision required"
@@ -214,13 +225,22 @@ export function BudgetApprovalPanel({
                   >
                     {active.status === "pending"
                       ? `${approvedCount} of ${active.assignments.length} approved`
-                      : active.status === "approved" ? "Approved" : "Changes requested"}
+                      : active.status === "approved"
+                        ? overridden ? "Override" : "Approved"
+                        : "Changes requested"}
                   </Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {hasPrintOptions ? "From " : ""}{money(active.totalAmount, active.currency)} · requested by{" "}
                   {active.requesterName}
                 </p>
+                {overridden ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {active.overriddenByName ?? "A super admin"} approved this
+                    version on {new Date(active.overriddenAt!).toLocaleString()}.
+                    {active.overrideReason ? ` Reason: ${active.overrideReason}` : ""}
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CalendarClock className="size-4" />
@@ -270,7 +290,7 @@ export function BudgetApprovalPanel({
                           {assignment.approverId === currentUserId ? " (you)" : ""}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {decisionLabel(assignment.decision)}
+                          {decisionLabel(assignment.decision, overridden)}
                           {assignment.decidedAt
                             ? ` · ${new Date(assignment.decidedAt).toLocaleString()}`
                             : ""}
@@ -286,6 +306,18 @@ export function BudgetApprovalPanel({
                 </li>
               ))}
             </ul>
+
+            {canOverride && active.status !== "approved" ? (
+              <ApprovalOverrideControls
+                key={`${active.id}:${active.fingerprint}`}
+                requestId={active.id}
+                fingerprint={active.fingerprint}
+                approvalKind={kind}
+                waitingFor={active.assignments
+                  .filter((assignment) => assignment.decision !== "approved")
+                  .map((assignment) => assignment.approverName)}
+              />
+            ) : null}
 
             {active.status === "changes_requested" ? (
               <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
@@ -378,25 +410,13 @@ export function BudgetApprovalPanel({
         )}
 
         {history.length > 0 ? (
-          <div className="border-t pt-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="px-0"
-              aria-expanded={showHistory}
-              onClick={() => setShowHistory((value) => !value)}
-            >
+          <Collapsible open={showHistory} onOpenChange={setShowHistory} className="border-t pt-3">
+            <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group px-0" />}>
               <History className="size-4" />
               Approval history · {history.length}
-              <ChevronDown
-                className={cn(
-                  "size-4 transition-transform",
-                  showHistory && "rotate-180",
-                )}
-              />
-            </Button>
-            {showHistory ? (
+              <ChevronDown className="size-4 transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+            </CollapsibleTrigger>
+            <CollapsiblePanel>
               <ul className="mt-2 space-y-2">
                 {history.map((round) => (
                   <li
@@ -409,6 +429,7 @@ export function BudgetApprovalPanel({
                           "_",
                           " ",
                         )}
+                        {round.overriddenAt ? " by super admin" : ""}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {money(round.totalAmount, round.currency)} ·{" "}
@@ -419,15 +440,21 @@ export function BudgetApprovalPanel({
                       {round.assignments
                         .map(
                           (assignment) =>
-                            `${assignment.approverName}: ${decisionLabel(assignment.decision)}`,
+                            `${assignment.approverName}: ${decisionLabel(assignment.decision, Boolean(round.overriddenAt))}`,
                         )
                         .join(" · ")}
                     </p>
+                    {round.overriddenAt ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {round.overriddenByName ?? "A super admin"}
+                        {round.overrideReason ? `: ${round.overrideReason}` : ""}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
-            ) : null}
-          </div>
+            </CollapsiblePanel>
+          </Collapsible>
         ) : null}
       </CardContent>
     </Card>

@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray, sql, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   invoices,
+  files,
   mouPayments,
   projects,
   sharedMouGroups,
@@ -131,6 +132,8 @@ export async function getSharedMouGroup(id: string) {
         invoiceStatus: invoices.status,
         invoiceFileId: sql<string | null>`coalesce(${invoices.sourceFileId}, ${invoices.renderedFileId})`,
         invoiceSourceFileId: invoices.sourceFileId,
+        invoiceOriginalName: files.originalName,
+        invoiceIssuerSnapshot: invoices.issuerSnapshot,
         invoiceRecipient: invoices.recipientEmail,
         invoiceAssigneeId: mouPayments.invoiceAssigneeId,
         assigneeName: user.name,
@@ -145,6 +148,7 @@ export async function getSharedMouGroup(id: string) {
       .from(mouPayments)
       .leftJoin(user, eq(user.id, mouPayments.invoiceAssigneeId))
       .leftJoin(invoices, and(eq(invoices.mouPaymentId, mouPayments.id), ne(invoices.status, "void")))
+      .leftJoin(files, eq(files.id, sql`coalesce(${invoices.sourceFileId}, ${invoices.renderedFileId})`))
       .where(eq(mouPayments.sharedMouGroupId, id))
       .orderBy(asc(mouPayments.dueDate), asc(mouPayments.createdAt)),
     db

@@ -81,6 +81,7 @@ import { useChatNavigation } from "@/components/chat/chat-navigation-context";
 import { useMessagePins } from "@/components/chat/message-pins";
 import { ChatImageGallery } from "@/components/chat/chat-image-gallery";
 import { ChatFileProgress, ChatVideoPlayer, ChatVideoQualityControl, type ChatAttachmentProgress } from "@/components/chat/chat-video";
+import { canPreviewChatImage } from "@/lib/chat/images";
 import { CHAT_VIDEO_INPUT_BYTES, isChatVideo, type ChatVideoQuality, type ChatVideoResult } from "@/lib/chat/video";
 import { uploadContentType, validateUpload } from "@/lib/files/upload-rules";
 import { prepareChatVideo } from "@/lib/chat/video-client";
@@ -1156,14 +1157,15 @@ function DraftFileAttachment({
     image.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
+  const hasImagePreview = canPreviewChatImage(uploadContentType(file));
 
   return (
     <Attachment
       state={sending ? "uploading" : "idle"}
       size="xs"
-      className={cn(file.type.startsWith("image/") && "w-52")}
+      className={cn(hasImagePreview && "w-52")}
     >
-      {file.type.startsWith("image/") ? (
+      {hasImagePreview ? (
         <div className="w-full overflow-hidden rounded-md bg-muted/40">
           {/* Object URLs stay local until Send and are released on removal. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1269,8 +1271,8 @@ function MessageRow({
   editPending: boolean;
 }) {
   const previewUrl = m.content ? firstMessageLink(m.content) : null;
-  const hasImages = m.attachments.some((attachment) => attachment.mimeType.startsWith("image/"));
-  const otherAttachments = m.attachments.filter((attachment) => !attachment.mimeType.startsWith("image/"));
+  const otherAttachments = m.attachments.filter((attachment) => !canPreviewChatImage(attachment.mimeType));
+  const hasImages = otherAttachments.length < m.attachments.length;
   const initials = (m.authorName ?? "?")
     .split(" ")
     .map((s) => s[0])

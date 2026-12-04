@@ -318,6 +318,7 @@ function ProjectRow({
 }) {
   return (
     <div
+      data-hover-actions
       className={cn(
         "group rounded-lg transition-colors",
         active || expanded ? "bg-muted/80" : "hover:bg-muted/60"
@@ -366,12 +367,8 @@ function ProjectRow({
           projectId={project.projectId}
           projectTitle={project.projectTitle}
           pinned={project.pinned}
-          className={cn(
-            "mr-1 mt-1",
-            !project.pinned &&
-              // Hidden until hover only where hover exists; touch tablets keep it visible.
-              "opacity-70 md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-          )}
+          className="mr-1 mt-1"
+          revealOnHover={!project.pinned}
         />
       </div>
 

@@ -23,7 +23,9 @@ import {
   invoices,
   mouPaymentProjects,
   mouPayments,
+  partners,
   printQuotes,
+  printRuns,
   projectBudgetSettings,
   projectPartnerQuotations,
   projectPrintSettings,
@@ -57,6 +59,14 @@ import {
   getProjectBudget,
   getPartnerPrintCandidates,
 } from "@/lib/budget/queries";
+import { isBookProjectKind } from "@/lib/projects/print-funding";
+import {
+  reviewShippingEstimate,
+  shippingEstimateInputSchema,
+  shippingRatesFromWorkspace,
+  SHIPPING_LINE_LABEL,
+  type ShippingEstimateInput,
+} from "./shipping-estimate";
 import { reviewPartnerPrintOptions } from "@/lib/budget/print-options";
 import {
   PAYMENT_EPISODE_MILESTONE,
@@ -87,6 +97,7 @@ import { getObjectBuffer } from "@/lib/r2";
 import { sendEmail } from "@/lib/gmail";
 import { removeEmailDraftForUser } from "@/lib/email/draft-store";
 import { findOrCreatePartnerContact } from "@/lib/partners/find-or-create";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -221,7 +232,7 @@ export async function seedDefaultBudget(projectId: string) {
   const existing = await db
     .select({ id: budgetItems.id })
     .from(budgetItems)
-    .where(and(eq(budgetItems.projectId, projectId), isNull(budgetItems.printRunId)))
+    .where(and(eq(budgetItems.projectId, projectId), isNull(budgetItems.printRunId), ne(budgetItems.category, "shipping_handling")))
     .limit(1);
   if (existing.length > 0) return; // idempotent — never duplicate
 
@@ -434,6 +445,7 @@ export async function updateBudgetLine(
   const unitPrice = f.unitPrice !== undefined ? String(f.unitPrice) : item.unitPrice;
   const unit =
     f.unit !== undefined && item.category === "custom" ? f.unit : item.unit;
+  const amount = lineAmount(quantity, unitPrice);
 
   const [updated] = await db
     .update(budgetItems)
@@ -461,7 +473,8 @@ export async function updateBudgetLine(
         : {}),
       quantity,
       unitPrice,
-      amount: lineAmount(quantity, unitPrice),
+      amount,
+      ...(item.shippingQuoteId && Number(amount) !== Number(item.amount) ? { shippingQuoteId: null } : {}),
       updatedAt: new Date(),
     })
     .where(eq(budgetItems.id, id))
@@ -589,7 +602,7 @@ export async function resetBudgetLineRate(id: string) {
     .from(budgetItems)
     .where(eq(budgetItems.id, id))
     .limit(1);
-  if (!item || item.category === "custom") return;
+  if (!item || item.category === "custom" || item.category === "shipping_handling") return;
   const settings = await getOrCreateBudgetSettings(item.projectId);
   const unitPrice = rateForCategory(
     item.category as Exclude<typeof item.category, "custom">,
@@ -664,6 +677,74 @@ export async function addCustomLine(
   });
   await revalidate(projectId);
   return created ? budgetLineResult(created) : undefined;
+}
+
+/** Save the reviewed shipping estimate as one cost in the selected budget. */
+export async function saveShippingEstimate(
+  projectId: string,
+  printRunId: string | null,
+  input: ShippingEstimateInput,
+) {
+  const { user } = await requireRole("manager");
+  const parsed = shippingEstimateInputSchema.safeParse(input);
+  if (!z.uuid().safeParse(projectId).success || (printRunId && !z.uuid().safeParse(printRunId).success) || !parsed.success) {
+    return { error: "Check the shipping details and try again." };
+  }
+
+  const rates = shippingRatesFromWorkspace(await getWorkspaceSettings());
+  const result = await db.transaction(async (tx) => {
+    // Serialize saves for both the main budget and its reprints.
+    const [project] = await tx.select({ kind: projects.kind }).from(projects)
+      .where(eq(projects.id, projectId)).for("update");
+    if (!project || !isBookProjectKind(project.kind)) return { error: "Open a book budget to add a shipping estimate." };
+    if (printRunId) {
+      const [run] = await tx.select({ id: printRuns.id }).from(printRuns)
+        .where(and(eq(printRuns.id, printRunId), eq(printRuns.projectId, projectId), eq(printRuns.kind, "reprint")))
+        .for("key share");
+      if (!run) return { error: "Open the reprint budget again before adding a shipping estimate." };
+    }
+
+    const [settings] = await tx.select({ currency: projectBudgetSettings.currency }).from(projectBudgetSettings)
+      .where(eq(projectBudgetSettings.projectId, projectId)).for("share");
+    if (!settings) return { error: "Open the budget again before adding a shipping estimate." };
+    const estimate = reviewShippingEstimate(parsed.data, rates, settings.currency);
+    if ("error" in estimate) return { error: estimate.error };
+
+    const [existing] = await tx.select().from(budgetItems).where(and(
+      eq(budgetItems.projectId, projectId),
+      printRunId ? eq(budgetItems.printRunId, printRunId) : isNull(budgetItems.printRunId),
+      eq(budgetItems.category, "shipping_handling"),
+    )).orderBy(desc(budgetItems.createdAt)).limit(1).for("update");
+    if (existing?.amount === estimate.amount && !existing.shippingQuoteId && existing.notes === estimate.notes && existing.currency === settings.currency) {
+      return { item: budgetLineResult(existing) };
+    }
+
+    const values = {
+      label: SHIPPING_LINE_LABEL,
+      unit: "flat" as const,
+      quantity: "1",
+      unitPrice: estimate.amount,
+      amount: estimate.amount,
+      isAutoQuantity: false,
+      currency: settings.currency,
+      notes: estimate.notes,
+      shippingQuoteId: null,
+      updatedAt: new Date(),
+    };
+    const [saved] = existing
+      ? await tx.update(budgetItems).set(values).where(eq(budgetItems.id, existing.id)).returning()
+      : await tx.insert(budgetItems).values({
+          ...values, projectId, printRunId, category: "shipping_handling", sortOrder: 70,
+        }).returning();
+    await tx.insert(activityLog).values({
+      actorId: user.id, projectId, entityType: "budget", entityId: saved.id,
+      action: "line", summary: existing ? "Updated the shipping estimate" : "Added the shipping estimate",
+    });
+    return { item: budgetLineResult(saved) };
+  });
+
+  if (result.item) await revalidate(projectId);
+  return result;
 }
 
 /** Backfill an accepted reprint quote into its run-scoped budget. */
@@ -1475,6 +1556,7 @@ export async function sendInvoiceEmail(
       status: invoices.status,
       renderedFileId: invoices.renderedFileId,
       sourceFileId: invoices.sourceFileId,
+      issuerSnapshot: invoices.issuerSnapshot,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
@@ -1551,8 +1633,8 @@ export async function sendInvoiceEmail(
     attachments: [
       ...evidenceAttachments,
       {
-        filename:
-          attachmentFile.originalName || `invoice-${invoice.invoiceNumber}.pdf`,
+        filename: invoice.sourceFileId ? attachmentFile.originalName
+          : generatedDocumentFilename(invoice.issuerSnapshot, `invoice-${invoice.invoiceNumber}`, "pdf"),
         content,
         contentType: attachmentFile.mimeType || "application/pdf",
       },
@@ -1825,6 +1907,41 @@ export async function requestEpisodeMilestoneMouInvoices(
   return created;
 }
 
+/** Refresh invoices affected by a billing-address edit in the partner directory. */
+export async function refreshPartnerInvoices(partnerId: string): Promise<{ invoiceRefreshError?: string }> {
+  await requireRole("manager");
+  try {
+    const [partner] = await db.select({ name: partners.name }).from(partners)
+      .where(eq(partners.id, partnerId)).limit(1);
+    if (!partner) return {};
+    const rows = await db.select({ projectId: invoices.projectId }).from(invoices)
+      .innerJoin(mouPayments, eq(mouPayments.id, invoices.mouPaymentId))
+      .leftJoin(projectBudgetSettings, eq(projectBudgetSettings.projectId, invoices.projectId))
+      .where(and(
+        eq(invoices.status, "issued"),
+        isNull(invoices.sourceFileId), isNotNull(invoices.renderedFileId),
+        isNull(invoices.sharedMouGroupId), isNull(mouPayments.sharedMouGroupId),
+        isNull(mouPayments.paidAt), isNull(mouPayments.budgetInvoice),
+        or(
+          eq(projectBudgetSettings.partnerId, partnerId),
+          // Older projects can bill the agreement's partner without saving a
+          // default partner. Their existing invoice identifies that payer.
+          and(isNull(projectBudgetSettings.partnerId),
+            sql`lower(trim(coalesce(nullif(trim(${projectBudgetSettings.partnerName}), ''), ${invoices.recipientName}))) = ${partner.name.trim().toLowerCase()}`),
+        ),
+      ));
+    let invoiceRefreshError: string | undefined;
+    for (const projectId of new Set(rows.map((row) => row.projectId))) {
+      if (!projectId) continue;
+      invoiceRefreshError = await refreshFundingPartnerInvoices(projectId) ?? invoiceRefreshError;
+      await revalidate(projectId);
+    }
+    return invoiceRefreshError ? { invoiceRefreshError } : {};
+  } catch {
+    return { invoiceRefreshError: "Partner saved. An invoice could not be refreshed. Use Refresh invoice and review its PDF before sending." };
+  }
+}
+
 /** Refresh only unshared, unsent invoices that use the project's default partner. */
 async function refreshFundingPartnerInvoices(projectId: string): Promise<string | null> {
   try {
@@ -2018,7 +2135,7 @@ async function saveMouInvoice(
     description,
   });
   const fileId = randomUUID();
-  const filename = `invoice-${invoiceNumber}.pdf`;
+  const filename = generatedDocumentFilename(issuerSnapshot, `invoice-${invoiceNumber}`, "pdf");
   const key = buildKey(fileId, filename);
   await putObject(key, pdf, "application/pdf");
   const invoice = await db.transaction(async (tx) => {

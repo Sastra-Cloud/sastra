@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { useGuidance } from "@/components/guidance/guidance-provider";
 import { setGuidanceLevel } from "@/lib/settings/guidance-actions";
@@ -30,13 +31,11 @@ export function GuidanceToggle({ defaultEnabled }: { defaultEnabled: boolean }) 
 
   return (
     <div className="space-y-1.5">
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4"
+      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <Checkbox
           checked={enabled}
           disabled={pending}
-          onChange={toggle}
+          onCheckedChange={toggle}
         />
         Show helpful guidance on each screen
       </label>

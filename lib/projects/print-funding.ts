@@ -13,6 +13,7 @@ export type ProjectFundingSummary = {
   needed: number;
   committed: number;
   received: number;
+  seriesAssigned?: number;
   spent: number;
   printNeeded: number;
   printSecured: number;

@@ -38,3 +38,9 @@ export function showAssistantTip({
 }): boolean {
   return !introduced && guidanceEnabled && !isDismissed(ASSISTANT_TIP_KEY);
 }
+
+export function hasAssistantLauncher(pathname: string) {
+  return pathname !== "/assistant"
+    && !/^\/chat\/[^/]+$/.test(pathname)
+    && !/^\/projects\/[^/]+\/chat$/.test(pathname);
+}

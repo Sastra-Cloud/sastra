@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 
 type Review = { sastra: { name: string; email: string }; lectio: { name: string | null; email: string }; teamName: string; origin: string };
@@ -32,7 +33,7 @@ export function LectioLinkReview() {
     {review ? <>
       <div className="grid gap-3 sm:grid-cols-2">{([ ["Sastra account", review.sastra], ["Lectio account", review.lectio] ] as const).map(([label, person]) => <div key={label} className="min-w-0 space-y-1 rounded-lg border p-4"><p className="text-sm font-medium">{label}</p><p className="break-words">{person.name || "Teammate"}</p><p className="break-all text-sm text-muted-foreground">{person.email}</p></div>)}</div>
       <p className="text-sm text-muted-foreground">Lectio team: {review.teamName}<br /><span className="break-all">{review.origin}</span></p>
-      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={confirmed} disabled={pending} onChange={event => setConfirmed(event.target.checked)} />These accounts are mine. Link them for sign-in.</label>
+      <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox checked={confirmed} disabled={pending} onCheckedChange={setConfirmed} />These accounts are mine. Link them for sign-in.</label>
       <p className="text-sm text-muted-foreground">Wrong Lectio account? Choose another account, sign out in Lectio, then restart linking from Sastra Profile settings.</p>
       <div className="flex flex-wrap gap-2"><Button className="min-h-11" disabled={pending || !confirmed} onClick={() => void decide("confirm")}>{pending ? "Finishing…" : "Link these accounts"}</Button><Button className="min-h-11" variant="outline" disabled={pending} onClick={() => void decide("cancel")}>Cancel linking</Button><Button className="min-h-11" variant="ghost" disabled={pending} onClick={() => void decide("switch")}>Use another Lectio account</Button></div>
     </> : !error ? <p role="status">Loading account review…</p> : null}

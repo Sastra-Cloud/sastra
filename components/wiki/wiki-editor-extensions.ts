@@ -4,6 +4,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
 import { ReactNodeViewRenderer } from "@tiptap/react";
+import { WikiVideoNodeView } from "./wiki-video-node-view";
 
 import {
   WikiExternalEmbedNodeView,
@@ -85,6 +86,9 @@ export const WikiVideoNode = Node.create({
   parseHTML() {
     return [{ tag: "figure[data-wiki-video]" }];
   },
+  addNodeView() {
+    return ReactNodeViewRenderer(WikiVideoNodeView);
+  },
   renderHTML({ HTMLAttributes }) {
     return [
       "figure",
@@ -101,6 +105,21 @@ export const WikiVideoNode = Node.create({
         ? ["figcaption", {}, String(HTMLAttributes.caption)]
         : ["figcaption", { class: "sr-only" }, "Private video"],
     ];
+  },
+});
+
+export const WikiFileNode = Node.create({
+  name: "wikiFile",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return { mediaId: { default: null }, name: { default: "Download file" } };
+  },
+  parseHTML() { return [{ tag: "figure[data-wiki-file]" }]; },
+  renderHTML({ HTMLAttributes }) {
+    return ["figure", mergeAttributes(HTMLAttributes, { "data-wiki-file": "", class: "wiki-media-frame", contenteditable: "false" }),
+      ["a", { href: `/api/wiki/media/${String(HTMLAttributes.mediaId ?? "")}/download`, class: "wiki-file-attachment", download: "", target: "_blank", rel: "noopener noreferrer" }, String(HTMLAttributes.name ?? "Download file")]];
   },
 });
 
@@ -176,6 +195,7 @@ export function createWikiEditorExtensions(
     WikiCallout,
     WikiImageNode,
     WikiVideoNode,
+    WikiFileNode,
     WikiExternalEmbedNode.configure({ onEdit: onEditEmbed }),
   ];
 }

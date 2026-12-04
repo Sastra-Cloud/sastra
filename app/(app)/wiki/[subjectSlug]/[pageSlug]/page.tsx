@@ -41,7 +41,7 @@ export default async function WikiReaderPage({ params }: { params: Promise<{ sub
               <h1 className="max-w-3xl font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{page.title}</h1>
               {page.summary ? <p className="mt-3 max-w-3xl text-base text-muted-foreground sm:text-lg">{page.summary}</p> : null}
             </div>
-            {canEdit ? <Button nativeButton={false} render={<Link href={`/wiki/${subjectSlug}/${pageSlug}/edit`} />} variant="outline"><Edit3 /> Edit draft</Button> : null}
+            {canEdit ? <Button nativeButton={false} render={<Link href={`/wiki/${subjectSlug}/${pageSlug}/edit`} />} variant="outline"><Edit3 /> {page.hasUnpublishedChanges ? "Edit unpublished changes" : "Edit page"}</Button> : null}
           </div>
           <p className="mt-5 text-xs text-muted-foreground">Published {new Date(page.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })} · Revision {page.revisionNumber}</p>
         </header>

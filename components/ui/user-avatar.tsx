@@ -10,11 +10,6 @@ import { usePresence } from "@/components/presence/presence-provider";
 import { avatarSrc, initials } from "@/lib/users/avatar";
 import { cn } from "@/lib/utils";
 
-/**
- * A user's avatar: their uploaded image with an initials fallback. The base-ui
- * Avatar automatically shows the fallback while the image loads or if it fails.
- * Pass `userId` + `showPresence` to overlay a live online/away status dot.
- */
 export function UserAvatar({
   name,
   image,

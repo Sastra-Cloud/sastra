@@ -67,6 +67,7 @@ traces, or videos are recorded.
 | `pull-refresh.spec.ts` | Page pulls work with non-cancelable movement events. Chat-header and transcript-top pulls fetch fresh data and retain the draft, including a pending refresh; history scrolling does not trigger refresh. |
 | `dashboard.spec.ts` | Home tasks are visible and open for editing. A slow then failing badge feed does not hide or reset tasks. A route change records its own timing. |
 | `navigation.spec.ts` | A normal link starts at the top, and Back restores the previous position. Core pages never scroll sideways. |
+| `wiki.spec.ts` | Native typing can replace template headings and survives reload; private video posters render in the editor; a failed drop can be retried; publishing retains the saved draft. Storage responses are controlled locally. |
 | `observability.spec.ts` | What the page sends when reporting is on is only allowlisted numbers, with no ids, names, or paths. |
 
 Assertions wait on observable state (DOM geometry, text, requests). There are no

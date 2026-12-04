@@ -1,9 +1,23 @@
+/* UI SDK injects its behavior CSS into this layer. Declared first so app
+   styles and Tailwind utilities always win over it. */
+@layer ui-sdk;
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @plugin "@tailwindcss/typography";
 
+/* Keep the profile fragment laid out until the native disclosure opens during hydration. */
+@media (scripting: enabled) {
+  details:has(> #email-assistant:target):not([data-fragment-ready])::details-content {
+    content-visibility: visible;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
+/* UI SDK marks a selected part with a bare `data-selected` attribute. The
+   shadcn preset only matches `data-selected="true"`, so widen it. */
+@custom-variant data-selected (&:where([data-selected]:not([data-selected="false"])));
 /* Devices with little memory or few cores (lib/ui/device-tier.ts). Use it to
    swap an expensive effect, such as a backdrop blur, for a plain one. */
 @custom-variant low-power (&:is([data-low-power] *));
@@ -79,7 +93,7 @@
   --popover: oklch(0.997 0.003 83);
   --popover-foreground: oklch(0.22 0.035 292);
   --primary: var(--brand-orange);
-  --primary-foreground: oklch(0.985 0.006 83);
+  --primary-foreground: oklch(0.17 0.035 292);
   --secondary: oklch(0.94 0.018 83);
   --secondary-foreground: oklch(0.27 0.055 292);
   --muted: oklch(0.94 0.018 83);
@@ -192,6 +206,106 @@
      inactive panels inert; data-hidden hides them and removes their height. */
   [data-budget-section][hidden] {
     display: block !important;
+  }
+}
+
+/* Share the app's field colors and indicator across native dropdowns. Keep
+   native listboxes and the platform's touch picker behavior. */
+select:not([multiple], [size]) {
+  appearance: none;
+  color-scheme: light;
+  min-block-size: 2.5rem;
+  max-inline-size: 100%;
+  padding-inline-start: 0.625rem;
+  padding-inline-end: 2rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  color: var(--foreground);
+  background-color: color-mix(in oklch, var(--input) 14%, var(--card));
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position: right 1rem center, right 0.75rem center;
+  background-size: 0.25rem 0.25rem;
+  background-repeat: no-repeat;
+}
+
+.dark select:not([multiple], [size]) {
+  color-scheme: dark;
+  background-color: color-mix(in oklch, var(--input) 30%, var(--card));
+}
+
+:dir(rtl) select:not([multiple], [size]) {
+  background-position: left 0.75rem center, left 1rem center;
+}
+
+select:not([multiple], [size]):focus-visible {
+  border-color: var(--ring);
+  outline: 2px solid color-mix(in oklch, var(--ring) 55%, transparent);
+  outline-offset: 1px;
+}
+
+select:not([multiple], [size])[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+select:not([multiple], [size]):disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (pointer: fine) and (forced-colors: none) {
+  @supports (appearance: base-select) and selector(select::picker(select)) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple], [size]) {
+      padding-inline-end: 0.625rem;
+      background-image: none;
+    }
+
+    select:not([multiple], [size])::picker-icon {
+      color: var(--muted-foreground);
+    }
+
+    select:not([multiple], [size])::picker(select) {
+      max-block-size: min(20rem, 70dvh);
+      max-inline-size: calc(100vw - 2rem);
+      margin-block-start: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--popover);
+      color: var(--popover-foreground);
+      box-shadow: 0 4px 12px oklch(0 0 0 / 14%);
+    }
+
+    select:not([multiple], [size]) option {
+      min-block-size: 2rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: var(--radius-sm);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    select:not([multiple], [size]) option:checked {
+      font-weight: 600;
+    }
+
+    select:not([multiple], [size]) option:not(:disabled):is(:hover, :focus-visible) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple], [size]) {
+    appearance: auto;
+    padding-inline-end: 0.625rem;
+    background-image: none;
   }
 }
 
@@ -398,11 +512,25 @@
   }
 }
 
+/* Secondary actions reserve their space. Reveal them for the whole focused row,
+   and keep them visible on devices that cannot hover, regardless of width. */
+@media (hover: hover) and (pointer: fine) {
+  [data-hover-actions]:not(:hover):not(:focus-within) [data-hover-action]:not([aria-expanded="true"]):not(:has([aria-expanded="true"])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 @media (pointer: coarse) {
   [data-slot="button"],
   [data-slot="input"],
   [data-slot="select-trigger"],
-  [data-slot="select-item"] {
+  [data-slot="select-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  select:not([multiple], [size]) {
     min-block-size: 2.75rem;
   }
 
@@ -463,6 +591,21 @@
 .wiki-editor-content {
   padding: 2rem 1rem 4rem;
 }
+
+.wiki-file-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.wiki-file-attachment:hover { background: var(--muted); }
+.wiki-file-attachment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 .wiki-prose {
   min-width: 0;
@@ -842,5 +985,68 @@
   .conversation-overlay [data-slot="button"] {
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
+  }
+}
+
+
+:root { --pwa-titlebar-height: 0px; }
+.pwa-titlebar { display: none; }
+
+@media (display-mode: window-controls-overlay) {
+  :root { --pwa-titlebar-height: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 32px)); }
+  body { padding-top: var(--pwa-titlebar-height); }
+  .pwa-titlebar {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--pwa-titlebar-height);
+    z-index: 50;
+    background: var(--background);
+    border-bottom: 1px solid var(--border);
+    user-select: none;
+  }
+  .pwa-titlebar-content {
+    position: absolute;
+    left: env(titlebar-area-x, 0px);
+    top: env(titlebar-area-y, 0px);
+    width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 32px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    overflow: hidden;
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .pwa-titlebar :is(button, a, input, [role="button"]) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  [data-app-topbar], [data-app-sidebar] { top: var(--pwa-titlebar-height); }
+  [data-app-sidebar] { height: calc(100dvh - var(--pwa-titlebar-height)); }
+  [data-sonner-toaster][data-y-position="top"] {
+    top: calc(var(--pwa-titlebar-height) + var(--offset-top, 24px));
+  }
+  [data-slot="sheet-content"][data-side="top"],
+  [data-slot="sheet-content"][data-side="left"],
+  [data-slot="sheet-content"][data-side="right"] {
+    top: var(--pwa-titlebar-height);
+    max-height: calc(100dvh - var(--pwa-titlebar-height));
+  }
+}
+
+/* Keep the clock, stop button and navigation reachable together on narrow phones. */
+@media (max-width: 26rem) {
+  [data-app-topbar]:has([data-running-timer]) > div {
+    gap: 0;
+    padding-inline: 0.5rem;
+  }
+  [data-app-topbar]:has([data-running-timer]) [data-topbar-home] {
+    display: none;
+  }
+  [data-topbar-actions]:has([data-running-timer]) {
+    gap: 0;
   }
 }

@@ -8,6 +8,8 @@ import { z } from "zod";
 import { allocateSharedReceipt } from "@/lib/agreements/readiness";
 import { reevaluateSharedMouPayments } from "@/lib/agreements/readiness-engine";
 import { requireDonationAdmin } from "@/lib/auth/guards";
+import { CampaignMatchConflict, prepareSeriesDonationPosting, seriesDonationInput, writeSeriesDonationPosting } from "@/lib/book-series/donation-posting";
+import { ledgerAmount, revalidateBookSeries } from "@/lib/book-series/ledger";
 import { db } from "@/lib/db";
 import {
   donationAllocations,
@@ -55,12 +57,15 @@ const allocationInput = z.object({
 
 const confirmInput = z.object({
   donationId: z.string().uuid(),
-  allocations: z.array(allocationInput).min(1).max(100),
+  allocations: z.array(allocationInput).max(100),
+  seriesAllocations: z.array(seriesDonationInput).max(25).optional(),
+  reviewedVersion: z.string().optional(),
   reason: z.string().trim().max(500).nullable().optional(),
-});
+}).refine(input => input.allocations.length + (input.seriesAllocations?.length ?? 0) > 0);
 
 const unallocatedInput = z.object({
   donationId: z.string().uuid(),
+  reviewedVersion: z.string().optional(),
   reason: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -185,6 +190,8 @@ async function currentAllocationSnapshot(donationId: string, client: Pick<typeof
 async function replaceDonationAllocations(input: {
   donationId: string;
   allocations: AllocationValue[];
+  seriesAllocations?: z.infer<typeof seriesDonationInput>[];
+  reviewedVersion?: string;
   reason: string | null;
   actorId: string;
 }) {
@@ -195,6 +202,9 @@ async function replaceDonationAllocations(input: {
       .where(eq(donations.id, input.donationId))
       .limit(1).for("update");
     if (!donation) return { error: "Donation not found." };
+    if (input.reviewedVersion && donation.updatedAt.toISOString() !== input.reviewedVersion) {
+      return { error: "This donation changed. Refresh the page and review its allocations again." };
+    }
     if (
       donation.reviewStatus === "possible_duplicate" ||
       donation.reviewStatus === "duplicate"
@@ -202,7 +212,17 @@ async function replaceDonationAllocations(input: {
       return { error: "Resolve the duplicate warning before allocating this donation." };
     }
 
-    const previous = await currentAllocationSnapshot(input.donationId, tx);
+    const seriesPlan = input.seriesAllocations !== undefined || donation.reviewStatus === "allocated" || donation.reviewStatus === "partially_allocated"
+      ? await prepareSeriesDonationPosting(tx, donation, input.seriesAllocations?.map(row => ({
+        ...row, rememberCampaign: input.allocations.length === 0 && row.rememberCampaign,
+      }))) : null;
+    if (seriesPlan && "error" in seriesPlan) return { error: seriesPlan.error };
+    const previous = [
+      ...await currentAllocationSnapshot(input.donationId, tx),
+      ...(seriesPlan?.old.map(({ gift, title }) => ({
+        seriesId: gift.seriesId, seriesTitle: title, amount: gift.gross, actualNetAmount: gift.net, refundOfId: gift.refundOfId,
+      })) ?? []),
+    ];
     if (previous.length > 0 && !input.reason?.trim()) {
       return { error: "Add a reason before changing a posted allocation." };
     }
@@ -210,15 +230,15 @@ async function replaceDonationAllocations(input: {
     const nextCents = input.allocations.reduce(
       (sum, allocation) => sum + cents(allocation.amount),
       0
-    );
+    ) + (seriesPlan?.scopes.reduce((sum, row) => sum + row.grossCents, 0) ?? 0);
     const hasWrongSign = input.allocations.some(
       (allocation) =>
         Math.sign(cents(allocation.amount)) !== Math.sign(donationCents)
     );
-    if (hasWrongSign || Math.abs(nextCents) > Math.abs(donationCents)) {
+    if (hasWrongSign || seriesPlan?.scopes.some(row => Math.sign(row.grossCents) !== Math.sign(donationCents)) || Math.abs(nextCents) > Math.abs(donationCents)) {
       return {
         error:
-          "Project amounts must use the donation's sign and cannot exceed its total.",
+          "Allocation amounts must use the donation’s sign and stay within its total.",
       };
     }
 
@@ -365,14 +385,17 @@ async function replaceDonationAllocations(input: {
       }
     }
 
-    const nextSnapshot = input.allocations.map((allocation) => ({
+    const nextSnapshot = [...input.allocations.map((allocation) => ({
       projectId: allocation.projectId,
       projectTitle: projectTitle.get(allocation.projectId) ?? "Project",
       amount: money(allocation.amount),
       mouPaymentId: allocation.mouPaymentId ?? null,
       sharedMouGroupId: allocation.sharedMouGroupId ?? null,
       invoiceId: allocation.invoiceId ?? null,
-    }));
+    })), ...(seriesPlan?.scopes.map(row => ({
+      seriesId: row.seriesId, seriesTitle: seriesPlan.byId.get(row.seriesId)!.name,
+      amount: ledgerAmount(row.grossCents), actualNetAmount: ledgerAmount(row.netCents), refundOfId: row.refundOfId,
+    })) ?? [])];
     const affectedProjectIds = [
       ...new Set([
         ...oldAllocations.map((row) => row.projectId),
@@ -605,6 +628,7 @@ async function replaceDonationAllocations(input: {
       await tx.update(sponsorships).set({ updatedAt: new Date() }).where(eq(sponsorships.id, invoice.sponsorshipId!));
     }
 
+    if (seriesPlan) await writeSeriesDonationPosting(tx, seriesPlan, donation, input.actorId);
     const nextStatus =
       nextCents === 0
         ? "unallocated"
@@ -633,10 +657,18 @@ async function replaceDonationAllocations(input: {
       reason: input.reason,
       actorId: input.actorId,
     });
-    return { affectedProjectIds, affectedGroupIds, sponsorshipIds: invoicePlan.invoices.map(row => row.sponsorshipId).filter((id): id is string => Boolean(id)) };
+    return {
+      affectedProjectIds, affectedGroupIds,
+      affectedSeriesIds: seriesPlan?.ids ?? [], seriesProjectSlugs: seriesPlan?.affectedSlugs ?? [],
+      sponsorshipIds: invoicePlan.invoices.map(row => row.sponsorshipId).filter((id): id is string => Boolean(id)),
+    };
+  }).catch(error => {
+    if (error instanceof CampaignMatchConflict) return { error: "This campaign just matched another series. Refresh and review its destination." };
+    throw error;
   });
   if ("error" in result) return { error: result.error };
   await revalidateDonationData(result.affectedProjectIds, result.affectedGroupIds);
+  if (result.affectedSeriesIds.length) revalidateBookSeries(result.affectedSeriesIds, result.seriesProjectSlugs);
   revalidatePath("/sponsorships");
   for (const id of result.sponsorshipIds) revalidatePath(`/sponsorships/${id}`);
   return {};
@@ -857,6 +889,8 @@ export async function setDonationUnallocated(
   return replaceDonationAllocations({
     donationId: parsed.data.donationId,
     allocations: [],
+    seriesAllocations: [],
+    reviewedVersion: parsed.data.reviewedVersion,
     reason: parsed.data.reason ?? null,
     actorId: user.id,
   });

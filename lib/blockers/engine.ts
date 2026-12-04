@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { runAfterResponse } from "@/lib/after-response";
 import { db } from "@/lib/db";
+import { listProjectSeriesTransfers } from "@/lib/book-series/queries";
 import {
   blockers,
   budgetItems,
@@ -64,6 +65,7 @@ export async function recomputeProjectBlockers(projectId: string) {
     scheduled,
     manualReceipts,
     presentations,
+    seriesTransfers,
   ] = await Promise.all([
     db.select().from(rightsItems).where(eq(rightsItems.projectId, projectId)),
     db.select().from(budgetItems).where(eq(budgetItems.projectId, projectId)),
@@ -104,6 +106,7 @@ export async function recomputeProjectBlockers(projectId: string) {
       .select()
       .from(budgetScopePresentations)
       .where(eq(budgetScopePresentations.projectId, projectId)),
+    listProjectSeriesTransfers(projectId),
   ]);
 
   const deductionByScope = new Map(
@@ -171,6 +174,13 @@ export async function recomputeProjectBlockers(projectId: string) {
         : row.expectedNetAmount != null
           ? cents(row.expectedNetAmount)
           : expectedNetCents(gross, scope.bps);
+  }
+  const mainCurrencies = new Set(budgets.filter(row => !row.printRunId).map(row => row.currency));
+  for (const transfer of seriesTransfers) {
+    if (mainCurrencies.size && !mainCurrencies.has(transfer.currency)) continue;
+    const scope = ensureScope(null);
+    scope.standaloneGrossCents += cents(transfer.net);
+    scope.standaloneNetCents += cents(transfer.net);
   }
 
   let scheduledFunding = 0;

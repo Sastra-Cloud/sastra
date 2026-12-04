@@ -8,7 +8,7 @@ summary: "Ask the in-app assistant to look things up, take actions, and answer h
 ---
 
 The **Sastra Assistant** is an in-app helper you can chat with. Open it from the
-**Assistant** page or the floating launcher in the bottom corner of any page. It
+**Assistant** page or the sparkle button. On phones the button is in the top bar. On desktop it floats in the bottom corner. It
 can look things up, take actions on your behalf, and explain how Sastra works.
 The floating panel loads when you open it. The first opening may briefly show
 **Loading assistant…**; later openings reuse the loaded panel.
@@ -29,8 +29,8 @@ on desktop, **Enter** sends and **Shift+Enter** adds a line.
 Feedback, declined previews, and memory review changes also update immediately
 and restore their prior state when saving fails.
 
-The launcher is the round sparkle button. While guidance is on, a short **tip**
-appears above it until you open the assistant for the first time. Choose **Try
+On desktop, while guidance is on, a short **tip**
+appears above the sparkle button until you open the assistant for the first time. Choose **Try
 the assistant** to open it, or **Hide tip** to close the tip. People who have
 used the assistant before do not see the tip. If you hid the tip and want it
 back, use **Settings → Profile → Show hidden tips again**.

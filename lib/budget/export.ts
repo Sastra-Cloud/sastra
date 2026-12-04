@@ -86,7 +86,7 @@ export function buildQuotationWorkbook(
   projectTitle: string,
   branding: QuotationBranding = {},
   projectKind?: string | null,
-  printOptions: Pick<PartnerPrintOption, "quantity" | "label" | "partnerAmountCents">[] = []
+  printOptions: Pick<PartnerPrintOption, "quantity" | "label" | "partnerAmountCents" | "shippingCostCents">[] = []
 ): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = branding.orgName || "Sastra";
@@ -230,122 +230,132 @@ export function buildQuotationWorkbook(
   }
   row += 2;
 
-  // ── Itemized costs ───────────────────────────────────────────────────────
-  const headerRow = row;
-  band(headerRow, "ITEMIZED COSTS");
-  for (const [col, label, align] of [
-    ["E", "QTY", "center"],
-    ["F", "UNIT", "center"],
-    ["G", "UNIT PRICE", "center"],
-    ["I", "AMOUNT", "center"],
-  ] as const) {
-    const cell = ws.getCell(`${col}${headerRow}`);
-    cell.value = label;
-    cell.font = { bold: true, color: { argb: bandText } };
-    cell.alignment = { horizontal: align, vertical: "middle" };
-  }
-  row = headerRow + 1;
-
-  const subtotalCells: string[] = [];
-  const order = ["book_publishing", "additional_media"] as const;
-
-  for (const group of order) {
-    const groupItems = items.filter((i) => i.group === group);
-    if (groupItems.length === 0) continue;
-
-    const groupBand = ws.getCell(`B${row}`);
-    groupBand.value = budgetGroupLabel(group, projectKind);
-    groupBand.font = { bold: true };
-    groupBand.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FFF1EFEA" },
-    };
-    row++;
-
-    const firstDataRow = row;
-    for (const it of groupItems) {
-      ws.getCell(`B${row}`).value = cleanLabel(it.label);
-      const qty = ws.getCell(`E${row}`);
-      qty.value = Number(it.quantity);
-      qty.numFmt = qtyFmt;
-      qty.alignment = { horizontal: "right" };
-      ws.getCell(`F${row}`).value = it.unit;
-      const price = ws.getCell(`G${row}`);
-      price.value = Number(it.unitPrice);
-      price.numFmt = moneyFmt;
-      price.alignment = { horizontal: "right" };
-      const amount = ws.getCell(`I${row}`);
-      amount.value = { formula: `ROUND(E${row}*G${row},2)`, result: Number(it.amount) };
-      amount.numFmt = moneyFmt;
-      amount.alignment = { horizontal: "right" };
-      row++;
-    }
-    const lastDataRow = row - 1;
-
-    ws.getCell(`G${row}`).value = "SUBTOTAL";
-    ws.getCell(`G${row}`).font = { bold: true };
-    ws.getCell(`G${row}`).alignment = { horizontal: "right" };
-    const sub = ws.getCell(`I${row}`);
-    const subResult = groupItems.reduce((s, i) => s + Number(i.amount), 0);
-    sub.value = {
-      formula: `SUM(I${firstDataRow}:I${lastDataRow})`,
-      result: subResult,
-    };
-    sub.numFmt = moneyFmt;
-    sub.font = { bold: true };
-    sub.alignment = { horizontal: "right" };
-    sub.border = { top: { style: "thin", color: { argb: "FF999999" } } };
-    subtotalCells.push(`I${row}`);
-    row += 2;
-  }
-
-  // ── Grand total (highlighted) ────────────────────────────────────────────
-  const totalRow = row;
-  for (const col of printOptions.length ? "BCDEFGHIJ" : "GHIJ") {
-    ws.getCell(`${col}${totalRow}`).fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: bandFill },
-    };
-  }
-  if (printOptions.length) {
-    ws.mergeCells(`B${totalRow}:H${totalRow}`);
-    ws.mergeCells(`I${totalRow}:J${totalRow}`);
-  }
-  const totalLabel = ws.getCell(`${printOptions.length ? "B" : "G"}${totalRow}`);
-  totalLabel.value = printOptions.length ? "PROJECT COSTS BEFORE PRINTING" : "TOTAL";
-  totalLabel.font = { bold: true, size: 12, color: { argb: bandText } };
-  totalLabel.alignment = { horizontal: printOptions.length ? "left" : "right", vertical: "middle" };
-  const total = ws.getCell(`I${totalRow}`);
+  const hasPrintOptions = printOptions.length > 0;
   const totalResult = items.reduce((s, i) => s + Number(i.amount), 0);
-  total.value = {
-    formula: subtotalCells.length ? `SUM(${subtotalCells.join(",")})` : "0",
-    result: totalResult,
-  };
-  total.numFmt = moneyFmt;
-  total.font = { bold: true, size: 12, color: { argb: bandText } };
-  total.alignment = { horizontal: "right", vertical: "middle" };
-  ws.getRow(totalRow).height = 20;
+  let totalRow: number | undefined;
+  if (items.length || !hasPrintOptions) {
+    // ── Itemized costs ───────────────────────────────────────────────────────
+    const headerRow = row;
+    band(headerRow, "ITEMIZED COSTS");
+    for (const [col, label, align] of [
+      ["E", "QTY", "center"],
+      ["F", "UNIT", "center"],
+      ["G", "UNIT PRICE", "center"],
+      ["I", "AMOUNT", "center"],
+    ] as const) {
+      const cell = ws.getCell(`${col}${headerRow}`);
+      cell.value = label;
+      cell.font = { bold: true, color: { argb: bandText } };
+      cell.alignment = { horizontal: align, vertical: "middle" };
+    }
+    row = headerRow + 1;
 
-  if (printOptions.length) {
+    const subtotalCells: string[] = [];
+    const order = ["book_publishing", "additional_media"] as const;
+
+    for (const group of order) {
+      const groupItems = items.filter((i) => i.group === group);
+      if (groupItems.length === 0) continue;
+
+      const groupBand = ws.getCell(`B${row}`);
+      groupBand.value = budgetGroupLabel(group, projectKind);
+      groupBand.font = { bold: true };
+      groupBand.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF1EFEA" },
+      };
+      row++;
+
+      const firstDataRow = row;
+      for (const it of groupItems) {
+        ws.getCell(`B${row}`).value = cleanLabel(it.label);
+        const qty = ws.getCell(`E${row}`);
+        qty.value = Number(it.quantity);
+        qty.numFmt = qtyFmt;
+        qty.alignment = { horizontal: "right" };
+        ws.getCell(`F${row}`).value = it.unit;
+        const price = ws.getCell(`G${row}`);
+        price.value = Number(it.unitPrice);
+        price.numFmt = moneyFmt;
+        price.alignment = { horizontal: "right" };
+        const amount = ws.getCell(`I${row}`);
+        amount.value = { formula: `ROUND(E${row}*G${row},2)`, result: Number(it.amount) };
+        amount.numFmt = moneyFmt;
+        amount.alignment = { horizontal: "right" };
+        row++;
+      }
+      const lastDataRow = row - 1;
+
+      ws.getCell(`G${row}`).value = "SUBTOTAL";
+      ws.getCell(`G${row}`).font = { bold: true };
+      ws.getCell(`G${row}`).alignment = { horizontal: "right" };
+      const sub = ws.getCell(`I${row}`);
+      const subResult = groupItems.reduce((s, i) => s + Number(i.amount), 0);
+      sub.value = {
+        formula: `SUM(I${firstDataRow}:I${lastDataRow})`,
+        result: subResult,
+      };
+      sub.numFmt = moneyFmt;
+      sub.font = { bold: true };
+      sub.alignment = { horizontal: "right" };
+      sub.border = { top: { style: "thin", color: { argb: "FF999999" } } };
+      subtotalCells.push(`I${row}`);
+      row += 2;
+    }
+
+    // ── Grand total (highlighted) ────────────────────────────────────────────
+    totalRow = row;
+    for (const col of hasPrintOptions ? "BCDEFGHIJ" : "GHIJ") {
+      ws.getCell(`${col}${totalRow}`).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: bandFill },
+      };
+    }
+    if (hasPrintOptions) {
+      ws.mergeCells(`B${totalRow}:H${totalRow}`);
+      ws.mergeCells(`I${totalRow}:J${totalRow}`);
+    }
+    const totalLabel = ws.getCell(`${hasPrintOptions ? "B" : "G"}${totalRow}`);
+    totalLabel.value = hasPrintOptions ? "PROJECT COSTS BEFORE PRINTING" : "TOTAL";
+    totalLabel.font = { bold: true, size: 12, color: { argb: bandText } };
+    totalLabel.alignment = { horizontal: hasPrintOptions ? "left" : "right", vertical: "middle" };
+    const total = ws.getCell(`I${totalRow}`);
+    total.value = {
+      formula: subtotalCells.length ? `SUM(${subtotalCells.join(",")})` : "0",
+      result: totalResult,
+    };
+    total.numFmt = moneyFmt;
+    total.font = { bold: true, size: 12, color: { argb: bandText } };
+    total.alignment = { horizontal: "right", vertical: "middle" };
+    ws.getRow(totalRow).height = 20;
     row += 3;
-    band(row, "PRINTING OPTIONS — CHOOSE ONE QUANTITY");
+  }
+
+  if (hasPrintOptions) {
+    const usesTierShipping = printOptions.some(option => option.shippingCostCents !== undefined);
+    const optionName = usesTierShipping ? "PRINTING AND SHIPPING" : "PRINTING";
+    band(row, `${optionName} OPTIONS — CHOOSE ONE QUANTITY`);
     ws.mergeCells(`A${row}:J${row}`);
-    row++;
-    ws.mergeCells(`A${row}:J${row}`);
-    ws.getCell(`A${row}`).value = "Project price includes the project costs above plus printing for that quantity.";
-    ws.getCell(`A${row}`).alignment = { wrapText: true, vertical: "middle" };
-    ws.getRow(row).height = 32;
+    if (totalRow !== undefined) {
+      row++;
+      ws.mergeCells(`A${row}:J${row}`);
+      ws.getCell(`A${row}`).value = usesTierShipping
+        ? "Project price includes the project costs above plus printing and shipping for that quantity."
+        : "Project price includes the project costs above plus printing for that quantity.";
+      ws.getCell(`A${row}`).alignment = { wrapText: true, vertical: "middle" };
+      ws.getRow(row).height = 32;
+    }
     row += 2;
     ws.mergeCells(`B${row}:C${row}`);
     ws.mergeCells(`D${row}:E${row}`);
     ws.mergeCells(`G${row}:H${row}`);
     ws.mergeCells(`I${row}:J${row}`);
-    ws.getCell(`B${row}`).value = "PRINTING";
+    ws.getCell(`B${row}`).value = usesTierShipping ? "OPTION" : "PRINTING";
     ws.getCell(`D${row}`).value = "COPIES";
     ws.getCell(`F${row}`).value = "PER COPY";
-    ws.getCell(`G${row}`).value = "PRINTING\nPRICE";
+    ws.getCell(`G${row}`).value = usesTierShipping ? "OPTION\nPRICE" : "PRINTING\nPRICE";
     ws.getCell(`I${row}`).value = "PROJECT\nPRICE";
     ws.getRow(row).font = { bold: true, size: 9 };
     ws.getCell(`B${row}`).alignment = { horizontal: "left", vertical: "middle" };
@@ -367,7 +377,10 @@ export function buildQuotationWorkbook(
       ws.getCell(`F${row}`).numFmt = moneyFmt;
       ws.getCell(`G${row}`).value = option.partnerAmountCents / 100;
       ws.getCell(`G${row}`).numFmt = moneyFmt;
-      ws.getCell(`I${row}`).value = { formula: `I${totalRow}+G${row}`, result: totalResult + option.partnerAmountCents / 100 };
+      ws.getCell(`I${row}`).value = {
+        formula: totalRow === undefined ? `G${row}` : `I${totalRow}+G${row}`,
+        result: totalResult + option.partnerAmountCents / 100,
+      };
       ws.getCell(`I${row}`).numFmt = moneyFmt;
       ws.getCell(`I${row}`).font = { bold: true };
       ws.getRow(row).height = Math.max(24, Math.ceil(option.label.length / 28) * 15);
@@ -375,7 +388,9 @@ export function buildQuotationWorkbook(
     }
     row++;
     ws.mergeCells(`B${row}:J${row}`);
-    ws.getCell(`B${row}`).value = "Per copy is the average printing price, rounded for display. Project price includes all project costs.";
+    const perCopyBasis = usesTierShipping ? "option price" : "printing price";
+    const projectPriceNote = totalRow === undefined ? "" : " Project price includes all project costs.";
+    ws.getCell(`B${row}`).value = `Per copy is the average ${perCopyBasis}, rounded for display.${projectPriceNote}`;
     ws.getCell(`B${row}`).font = { size: 9, italic: true };
     ws.getCell(`B${row}`).alignment = { wrapText: true, vertical: "middle" };
     ws.getRow(row).height = 26;

@@ -70,9 +70,9 @@ export default async function WikiPage({
                 >
                   <span className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary"><FileText className="size-4" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 font-medium group-hover:text-primary">
-                      {result.title}
-                      {"draft" in result && result.draft ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[0.65rem] font-semibold uppercase text-warning-text">Draft</span> : null}
+                    <span className="flex min-w-0 items-start gap-2 font-medium group-hover:text-primary">
+                      <span className="min-w-0 wrap-anywhere">{result.title}</span>
+                      {"draft" in result && result.draft ? <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[0.65rem] font-semibold uppercase text-warning-text">Draft</span> : null}
                     </span>
                     <span className="mt-0.5 block text-xs font-medium uppercase tracking-wide text-muted-foreground">{result.subjectTitle}</span>
                     {result.summary ? <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{result.summary}</span> : null}
@@ -85,20 +85,20 @@ export default async function WikiPage({
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,28rem),1fr))] items-start gap-4">
           {tree.map((subject) => (
-            <section key={subject.id} className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+            <section key={subject.id} className="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
               <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="font-heading text-xl font-semibold text-balance">{subject.title}</h2>
-                  {subject.description ? <p className="mt-1 text-sm text-muted-foreground">{subject.description}</p> : null}
+                  <h2 className="font-heading text-xl font-semibold text-balance wrap-anywhere">{subject.title}</h2>
+                  {subject.description ? <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{subject.description}</p> : null}
                 </div>
                 {canEdit ? <CreatePageDialog subject={subject} /> : null}
               </div>
               <div className="grid gap-1">
                 {subject.pages.length === 0 ? <p className="rounded-lg border border-dashed px-3 py-5 text-center text-sm text-muted-foreground">No pages yet.</p> : subject.pages.map((page) => (
-                  <Link key={page.id} href={`/wiki/${subject.slug}/${page.slug}${page.published ? "" : "/edit"}`} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted">
-                    <FileText className="size-4 text-muted-foreground" />
+                  <Link key={page.id} href={`/wiki/${subject.slug}/${page.slug}${page.published ? "" : "/edit"}`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted">
+                    <FileText className="size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate font-medium">{page.title}</span>
-                    {!page.published ? <span className="text-xs text-warning-text">Draft</span> : null}
+                    {!page.published ? <span className="shrink-0 text-xs text-warning-text">Draft</span> : null}
                   </Link>
                 ))}
               </div>
@@ -119,6 +119,7 @@ export default async function WikiPage({
         <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-2 font-medium text-foreground"><HardDrive className="size-4" /> Private media usage</span>
           <span>{(Number(usage.imageBytes) / 1024 / 1024).toFixed(1)} MB images</span>
+          <span>{formatStorage(Number(usage.fileBytes))} files</span>
           <span>{usage.videoCount} videos</span>
           <span>{formatStorage(Number(usage.videoBytes))} private video space</span>
           <span>{Math.round(Number(usage.videoSeconds) / 60)} minutes of video</span>

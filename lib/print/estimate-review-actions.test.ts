@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   sync: vi.fn(),
   seed: vi.fn(),
   settings: vi.fn(),
+  workspace: vi.fn(),
 }));
 vi.mock("@/lib/auth/guards", () => ({ requireRole: m.auth }));
 vi.mock("@/lib/db", () => ({
@@ -25,10 +26,17 @@ vi.mock("@/lib/budget/queries", () => ({
   getOrCreateBudgetSettings: m.settings,
 }));
 vi.mock("@/lib/activity/log", () => ({ logActivity: vi.fn() }));
+vi.mock("@/lib/print/queries", () => ({
+  getBudgetPageBasis: async () => ({ wordCount: 0, wordsPerPage: 217, sourcePageCount: null }),
+}));
+vi.mock("@/lib/workspace/queries", () => ({
+  getWorkspaceSettings: m.workspace,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import {
   stopUsingPrintEstimateQuote,
   selectPrintEstimateQuote,
+  savePrintEstimateShipping,
 } from "./estimate-review-actions";
 
 let rows: unknown[][];
@@ -38,6 +46,7 @@ beforeEach(() => {
   writes = [];
   m.auth.mockResolvedValue({ user: { id: "manager" } });
   m.settings.mockResolvedValue({ currency: "USD" });
+  m.workspace.mockResolvedValue({ defaultCurrency: "USD", rateShippingPerCbm: "189", shippingHandlingFee: "40" });
   rows = [
     [
       {
@@ -50,7 +59,7 @@ beforeEach(() => {
       },
     ],
     [{ id: "p" }],
-    [{ id: "r", kind: "budget_estimate", status: "quote_requested" }],
+    [{ id: "r", kind: "budget_estimate", status: "quote_requested", trimWidthIn: "6.00", trimHeightIn: "9.00", estimatedTextPages: 84 }],
     [{ id: "r", kind: "budget_estimate" }],
     [{ id: "old", runId: "r", quantityCps: 1000 }],
     [{ slug: "book" }],
@@ -75,11 +84,13 @@ beforeEach(() => {
 
 describe("estimate review financial boundary", () => {
   it("selects one reviewed estimate without accepting an order or touching payments, and seeds an empty book budget", async () => {
+    rows.splice(2, 0, rows[0]);
     expect(
       await selectPrintEstimateQuote("q", {
         quantityCps: 3000,
         totalAmount: 1200,
         currency: "USD",
+        shipping: { mode: "fixed", fixedCents: 23000, handlingCents: 4500, expectedCents: 27500 },
       }),
     ).toEqual({});
     expect(m.auth).toHaveBeenCalledWith("manager");
@@ -95,11 +106,12 @@ describe("estimate review financial boundary", () => {
           acceptedAt: null,
           quantityCps: 3000,
           totalAmount: "1200.00",
+          shippingEstimate: { mode: "fixed", copies: 3000, currency: "USD", amountCents: 27500, handlingCents: 4500 },
         }),
       },
     ]);
     expect(m.seed).toHaveBeenCalledWith("p");
-    expect(m.sync).toHaveBeenCalledWith("p");
+    expect(m.sync).toHaveBeenCalledWith("p", "q");
   });
   it("uses a forwarded print-run quote as the estimate without accepting it, and returns the previous one to review", async () => {
     rows = [
@@ -122,6 +134,7 @@ describe("estimate review financial boundary", () => {
       [], // nothing else suggested at 1,000 copies
       [{ slug: "book" }],
     ];
+    rows.splice(2, 0, rows[0]);
     expect(await selectPrintEstimateQuote("q")).toEqual({});
     expect(writes).toEqual([
       // "active" would count as a reviewed price and take over the budget.
@@ -188,6 +201,7 @@ describe("estimate review financial boundary", () => {
       },
     ];
     rows[2] = [{ id: "r", kind: "first_print", status: "quote_received" }];
+    rows.splice(2, 0, rows[0]);
     expect(await selectPrintEstimateQuote("q")).toHaveProperty("error");
     expect(writes).toEqual([]);
     expect(m.sync).not.toHaveBeenCalled();
@@ -206,6 +220,7 @@ describe("estimate review financial boundary", () => {
       [{ id: "p" }],
       [{ id: "r", kind: "reprint", status: "quote_received" }],
     ];
+    rows.splice(2, 0, rows[0]);
     expect(await selectPrintEstimateQuote("q")).toHaveProperty("error");
     expect(writes).toEqual([]);
     rows = [
@@ -221,6 +236,7 @@ describe("estimate review financial boundary", () => {
       [{ id: "p" }],
       [{ kind: "budget_estimate" }],
     ];
+    rows.splice(2, 0, rows[0]);
     expect(await selectPrintEstimateQuote("q")).toHaveProperty("error");
     expect(writes).toEqual([]);
     expect(m.seed).not.toHaveBeenCalled();
@@ -229,7 +245,40 @@ describe("estimate review financial boundary", () => {
     m.auth.mockRejectedValue(new Error("Forbidden"));
     await expect(selectPrintEstimateQuote("q")).rejects.toThrow("Forbidden");
     await expect(stopUsingPrintEstimateQuote("q")).rejects.toThrow("Forbidden");
+    await expect(savePrintEstimateShipping("q", {
+      quantityCps: 2000, currency: "USD", shipping: { mode: "included", expectedCents: 0 },
+    })).rejects.toThrow("Forbidden");
     expect(m.select).not.toHaveBeenCalled();
     expect(m.update).not.toHaveBeenCalled();
+  });
+
+  it("checks the reviewed freight and workspace handling total before saving it to a quote tier", async () => {
+    const shippingRows = [...rows.slice(0, 2), rows[0], rows[2], [{ slug: "book" }]];
+    rows = [...shippingRows];
+    expect(await savePrintEstimateShipping("q", {
+      quantityCps: 2000, currency: "USD", shipping: { mode: "calculate", packedCbm: 1, handlingCents: null, expectedCents: 18900 },
+    })).toHaveProperty("error");
+    expect(writes).toEqual([]);
+    expect(m.sync).not.toHaveBeenCalled();
+    rows = [...shippingRows];
+    expect(await savePrintEstimateShipping("q", {
+      quantityCps: 2000, currency: "USD", shipping: { mode: "calculate", packedCbm: 1, handlingCents: null, expectedCents: 22900 },
+    })).toEqual({});
+    expect(writes).toEqual([{ table: "print_quotes", values: {
+      shippingEstimate: { mode: "calculate", copies: 2000, currency: "USD", amountCents: 22900, handlingCents: 4000, usesWorkspaceHandling: true, packedCbm: 1, estimatedCbm: 1 },
+    } }]);
+    expect(m.sync).toHaveBeenCalledWith("p", "q");
+    expect(m.seed).not.toHaveBeenCalled();
+  });
+
+  it("keeps office handling in the budget when the printer includes freight", async () => {
+    rows = [...rows.slice(0, 2), rows[0], rows[2], [{ slug: "book" }]];
+    expect(await savePrintEstimateShipping("q", {
+      quantityCps: 2000, currency: "USD", shipping: { mode: "included", handlingCents: 3500, expectedCents: 3500 },
+    })).toEqual({});
+    expect(writes).toEqual([{ table: "print_quotes", values: {
+      shippingEstimate: { mode: "included", copies: 2000, currency: "USD", amountCents: 3500, handlingCents: 3500 },
+    } }]);
+    expect(m.sync).toHaveBeenCalledWith("p", "q");
   });
 });

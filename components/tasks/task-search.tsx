@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Circle, Loader2, Search, SearchX, X } from "lucide-react";
 
 import type { MyWorkTaskRow } from "@/lib/tasks/queries";
@@ -15,7 +16,9 @@ import {
   type TaskSearchScope,
 } from "@/lib/tasks/search";
 import { TaskStatusBadge } from "@/components/badges";
+import { TaskPinButton } from "@/components/tasks/pinned-tasks-provider";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Input } from "@/components/ui/input";
 import { dueLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -148,7 +151,7 @@ export function TaskSearchResults({
 
   const locations = myWorkTaskLocations(tasks, todayIso, timeZone);
   const mine = rankTaskSearchMatches(
-    tasks.filter((task) => matchesTaskSearch(task, terms)),
+    tasks.filter((task) => (!mineOnly || task.assignedTo === currentUserId) && matchesTaskSearch(task, terms)),
     terms
   );
   const loadedIds = new Set(tasks.map((task) => task.id));
@@ -175,29 +178,23 @@ export function TaskSearchResults({
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:justify-between">
-        <div
-          role="group"
+        <SegmentedControl
           aria-label="Tasks to show"
-          className="grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:inline-grid"
+          value={scope}
+          onValueChange={(value) => { if (value !== null) onScopeChange(value); }}
+          className="grid shrink-0 grid-cols-2 sm:inline-grid"
         >
           {SCOPES.map((item) => (
-            <button
+            <SegmentedControlItem
               key={item.value}
+              value={item.value}
               ref={item.value === "all" ? allScopeButton : undefined}
-              type="button"
-              onClick={() => onScopeChange(item.value)}
-              aria-pressed={scope === item.value}
-              className={cn(
-                "flex min-h-10 items-center justify-center rounded-md px-3 text-sm font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:min-h-9 sm:text-xs",
-                scope === item.value
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
+              className="flex min-h-10 items-center justify-center px-3 text-sm transition-[background-color,color,box-shadow] hover:text-foreground sm:min-h-9 sm:text-xs"
             >
               {item.label}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControl>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {terms.length > 0 ? summary : ""}
         </p>
@@ -354,25 +351,39 @@ function ResultRow({
   const done = task.status === "done";
   const due = done ? null : dueLabel(task.dueDate, todayIso);
   const saving = task.id.startsWith("optimistic-task-");
+  const projectName = <Highlight text={task.projectTitle ?? "No project"} terms={terms} />;
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onOpen(task)}
-        disabled={saving}
-        className="flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset sm:items-center"
-      >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground">
+    <li className="flex transition-colors focus-within:bg-muted/40 hover:bg-muted/40">
+      <div className="relative flex min-w-0 flex-1 items-start gap-3 px-3 py-3 sm:items-center">
+        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground">
           {done ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5" />}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className={cn("line-clamp-2 text-sm font-semibold sm:line-clamp-1", done && "text-muted-foreground")}>
-            <Highlight text={task.title} terms={terms} />
-          </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className="max-w-full truncate">
-              <Highlight text={task.projectTitle ?? "No project"} terms={terms} />
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => onOpen(task)}
+            disabled={saving}
+            className={cn(
+              "block max-w-full text-left text-sm font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset",
+              done && "text-muted-foreground"
+            )}
+          >
+            <span className="line-clamp-2 sm:line-clamp-1">
+              <Highlight text={task.title} terms={terms} />
             </span>
+          </button>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {task.projectSlug && task.projectTitle ? (
+              <Link
+                href={`/projects/${task.projectSlug}`}
+                prefetch={false}
+                className="relative z-10 max-w-full truncate text-primary underline decoration-primary/50 underline-offset-2 hover:decoration-primary"
+              >
+                {projectName}
+              </Link>
+            ) : (
+              <span className="max-w-full truncate">{projectName}</span>
+            )}
             {place ? (
               <Separated className="font-medium text-foreground/80">{place}</Separated>
             ) : null}
@@ -387,10 +398,11 @@ function ResultRow({
               </Separated>
             ) : null}
             {saving ? <span role="status">Saving…</span> : null}
-          </span>
-        </span>
+          </div>
+        </div>
         <TaskStatusBadge status={task.status} className="shrink-0" />
-      </button>
+      </div>
+      <TaskPinButton task={task} className="mr-3 self-center" />
     </li>
   );
 }

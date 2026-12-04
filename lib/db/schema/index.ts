@@ -33,6 +33,7 @@ export * from "./partners";
 export * from "./wiki";
 export * from "./agreement-chat";
 export * from "./donations";
+export * from "./book-series";
 export * from "./hosted";
 export * from "./sponsorships";
 export * from "./lectio";

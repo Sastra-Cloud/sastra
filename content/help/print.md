@@ -2,9 +2,9 @@
 title: "Print runs, printer quote requests & quotes"
 category: "Publishing"
 roles: [manager, admin]
-keywords: [add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, printing steps, guided setup, guided print run, set up a print run, what to do next printing, prices waiting for review, hide steps, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, same specs as, reuse book specs, copy book specifications, print estimate size, book details, English page count, book size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, confirm printer paid, confirm payment in my work, publishing, print defaults and printer contacts, active runs, request printer quotes, source page count, full payment, consolidate payments, wrong wire amount, print, print run, reprint, previous print, historical print, old print, collapse print run, show print details, old quote, legacy quote, copy specs, apply specs, measurement unit, millimetres, millimeters, mm, inches, trim size, rfq, quote request, printer, printing coordinator, payment task, payment confirmation task, quantity, tier, total price, price per copy, quote learning, document learning, printing in five steps, print steps, first print run, walk me through printing, how to print, recommended balance, economic elbow, sell-through, lowest cost per copy, total cost, cost per copy, incremental cost, comparison, wire, finance, funding received, printer paid, deposit, balance, proof, proof attachment, proof download, proof files, printer waiting for approval, proofing status, suggested project update, invoice, deposit invoice, final invoice, invoice attachment, attachment preview, preview invoice, estimate vs actual, accept quote, accepted, collapse quotes, hide other quotes, show other quotes, reopen quote, un-accept, unaccept, reject quote, reverse acceptance, ai email draft, generated sign-off, learns from edits, email style, draft tone, awaiting payment, wire requested, run status, print correspondence, printer email, email thread, open thread, view thread, missing price, per copy price, cover pdf, book pdf, artwork not a quote, file note, attachment note, payment follow up, awaiting payment confirmation, confirm printer received payment]
+keywords: [mark wire sent, undo wire sent, undo receipt, printer received, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, printing steps, guided setup, guided print run, set up a print run, what to do next printing, prices waiting for review, hide steps, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, same specs as, reuse book specs, copy book specifications, print estimate size, book details, English page count, book size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, confirm printer paid, confirm payment in my work, publishing, print defaults and printer contacts, active runs, request printer quotes, source page count, full payment, consolidate payments, wrong wire amount, print, print run, reprint, previous print, historical print, old print, collapse print run, show print details, old quote, legacy quote, copy specs, apply specs, measurement unit, millimetres, millimeters, mm, inches, trim size, rfq, quote request, printer, printing coordinator, payment task, payment confirmation task, quantity, tier, total price, price per copy, quote learning, document learning, printing in five steps, print steps, first print run, walk me through printing, how to print, recommended balance, economic elbow, sell-through, lowest cost per copy, total cost, cost per copy, incremental cost, comparison, wire, finance, funding received, printer paid, deposit, balance, proof, proof attachment, proof download, proof files, printer waiting for approval, proofing status, suggested project update, invoice, deposit invoice, final invoice, invoice attachment, attachment preview, preview invoice, estimate vs actual, accept quote, accepted, collapse quotes, hide other quotes, show other quotes, reopen quote, un-accept, unaccept, reject quote, reverse acceptance, ai email draft, generated sign-off, learns from edits, email style, draft tone, awaiting payment, wire requested, run status, print correspondence, printer email, email thread, open thread, view thread, missing price, per copy price, cover pdf, book pdf, artwork not a quote, file note, attachment note, payment follow up, awaiting payment confirmation, confirm printer received payment]
 order: 70
-summary: "Paste or reuse printing prices with AI for review before building a partner proposal. Request print estimates with editable size and reusable book specs; review quotes, payments, proofs, and payment confirmations."
+summary: "Request print estimates, review and accept quotes, draft wire requests for one payment or the full deposit and balance, record wires sent and received, and track proofs."
 ---
 
 Open the project’s **Print** tab. Status, the next unpaid payment, proof, funding
@@ -14,7 +14,8 @@ is no print run, **Set up a print run** opens with guided setup.
 Expand **Print defaults and printer contacts** for estimate, trim, recipient,
 and contact settings. Completed or cancelled previous runs start collapsed;
 ongoing runs remain open. Expand **Run specifications and quantity** for the
-full specification and quantity controls; quote comparisons remain visible.
+full specification and quantity controls. Once a quote is accepted, its summary
+stays visible and you can expand it to compare prices or review invoices.
 A linked payment opens its previous run automatically. Printer quote and finance emails still require
 recipient review and explicit send confirmation.
 
@@ -293,14 +294,13 @@ content. Repeated current figures refresh the active suggestion instead of
 adding another row, even if one copy was labeled a quote and another a generic
 invoice. Deposit and final invoices remain separate. Accepted records are never
 overwritten; a later email with changed figures creates a new suggestion for
-review. New deposit, final, and full-invoice suggestions stay visible for review
-even after older quote alternatives have been collapsed.
+review. **Invoice to review** on a collapsed quote summary signals an invoice
+waiting for review.
 
-When you **accept** a quote, unreviewed suggestions remain visible so you can
-finish checking every price. Other reviewed or rejected quotes collapse. A
-**Show N other quotes** button reveals the
-alternatives — and the **Compare print quantities** panel — again for
-reference; **Hide other quotes** tucks them back away.
+When you **accept** a quote, **Quotes and invoices** shows the accepted quote,
+copy count, and total. Expand that row to see **Compare print quantities**,
+attachments, and the quote actions. You can reopen or reject an accepted quote
+or accept another option from the expanded list.
 
 If the reviewed quote includes production specs, **Accept & apply specs** also
 updates the run's quoted pages, trim, text and cover stock/specs, binding, and
@@ -371,7 +371,7 @@ Different currencies are never compared with each other.
 
 The **estimate vs actual (print)** card compares the budgeted print/ship cost to
 the accepted quote and to payments, with variance and a warning if MoU funding
-falls short. Track **payments** (deposit and balance, wire-requested and paid),
+falls short. Track **payments** (deposit and balance, requested, wire sent, and received),
 quantity tiers, and proof URLs as the run progresses. When an accepted invoice
 creates a matching payment, its uploaded invoice file is carried onto that
 payment so it is available for the wire-request email.
@@ -404,7 +404,7 @@ invoice. A manager can reassign it from the task details. The payment row on
 the Print tab shows the owner and links to the task.
 
 The task starts in **To do** as **Send … payment request**. After you confirm
-the wire email send, its title changes to **Confirm printer received … payment**
+the wire email send, its title changes to **Record … wire sent**
 and its status becomes **Review**. It moves into **Waiting** in My Work while
 the payment is pending. Three business days after the request, or on an earlier
 payment or task due date, it returns to the action queue as **Follow up due**.
@@ -412,14 +412,40 @@ Managers can choose **Confirm printer paid** directly in **My Work ▸ Focus**
 after the printer receives the money. Review the task and project, then confirm.
 This marks the payment paid, updates budget spending, and closes the task.
 The task leaves the open queue while saving and returns if saving fails.
-You can also use the task link to mark the payment paid on the Print tab.
+You can also use the task link to confirm receipt on the Print tab.
 The task's status cannot be changed
 directly from a task board. Reopening a
 payment reopens its task; deleting the payment removes the generated task. A
 confirmed deletion removes only that payment while it saves, so actions on the
 other payment rows remain available.
 
+In **Payments**, each row shows the next action:
+
+1. **Requested from finance** means the request email was sent, not the money.
+2. After finance transfers the money, choose **Mark wire sent** and confirm.
+   The row shows **Wire sent** and the recorded date. The task stays open.
+3. After the printer confirms receipt, choose **Confirm printer received** and
+   confirm the amount. The row shows **Printer received** and the recorded date.
+   Budget spending updates and the task closes.
+
+These actions record what happened; they do not transfer money or send email.
+You can confirm receipt directly if the printer already received the payment.
+Use **Undo receipt** to reopen it, keeping any recorded wire-sent date.
+Use **Undo wire sent** to correct a wire recorded as sent by mistake.
+
+To add a payment manually, choose a payment type in **Payments**, enter the
+amount in the shown currency and any notes, then select **Add payment** or
+press Enter from a text field.
+
 ### Paying an accepted invoice in full
+
+When the run has a planned deposit and final balance in the same currency,
+choose **Request full payment** in **Payments** to draft one finance email for
+both amounts. Review the total, recipients, and invoice PDFs before sending.
+The request uses PDFs attached to either payment and includes a shared file
+once. After the email is sent, both payments show **Requested from finance**. When the
+wire is sent, choose **Mark wire sent** on each row. After the printer confirms
+receipt, choose **Confirm printer received** on each row.
 
 Wire drafts use the scheduled payment amount. An accepted order invoice takes
 precedence over an older accepted quote when choosing the print commitment.

@@ -20,6 +20,7 @@ import {
   listProjects,
 } from "@/lib/projects/queries";
 import { getProjectForecasts } from "@/lib/forecast/queries";
+import { listBookSeries } from "@/lib/book-series/queries";
 
 function sheetWithHeader(
   wb: ExcelJS.Workbook,
@@ -34,11 +35,12 @@ function sheetWithHeader(
 
 /** Portfolio: one row per project mirroring the /overview table. */
 export async function buildPortfolioWorkbook(): Promise<ExcelJS.Workbook> {
-  const [rows, budgetTotals, rightsStatus, blockerSummaries] = await Promise.all([
+  const [rows, budgetTotals, rightsStatus, blockerSummaries, bookSeries] = await Promise.all([
     listProjects(),
     listProjectBudgetTotals(),
     listProjectRightsStatus(),
     listProjectBlockerSummaries(),
+    listBookSeries(),
   ]);
   const forecasts = await getProjectForecasts(
     rows.map((p) => ({
@@ -72,6 +74,7 @@ export async function buildPortfolioWorkbook(): Promise<ExcelJS.Workbook> {
     { header: "Forecast", key: "forecast", width: 12 },
     { header: "Projected finish", key: "projected", width: 15 },
     { header: "Rights & MOUs", key: "rights", width: 18 },
+    { header: "Internal series funds", key: "seriesAssigned", width: 19 },
   ]);
 
   for (const p of rows) {
@@ -97,7 +100,30 @@ export async function buildPortfolioWorkbook(): Promise<ExcelJS.Workbook> {
       forecast: f?.risk ?? "unknown",
       projected: f?.projectedDate ?? "",
       rights: rightsMap.get(p.id)?.overallStatus ?? "none",
+      seriesAssigned: p.fundingSummary?.seriesAssigned || null,
     });
+  }
+  if (bookSeries.length) {
+    const seriesSheet = sheetWithHeader(wb, "Book series", [
+      { header: "Series", key: "name", width: 34 },
+      { header: "Fundraising", key: "status", width: 15 },
+      { header: "Currency", key: "currency", width: 12 },
+      { header: "Known goal", key: "goal", width: 14 },
+      { header: "Goals needed", key: "missingGoals", width: 14 },
+      { header: "Gross donations", key: "gross", width: 19 },
+      { header: "Deductions", key: "deductions", width: 14 },
+      { header: "Net raised", key: "net", width: 14 },
+      { header: "Assigned internally", key: "assigned", width: 19 },
+      { header: "Series balance", key: "balance", width: 16 },
+    ]);
+    for (const series of bookSeries) {
+      const { totals } = series;
+      seriesSheet.addRow({
+        name: series.name, status: series.status, currency: series.currency, goal: totals.goalCents / 100,
+        missingGoals: totals.missingGoals, gross: totals.grossCents / 100, deductions: totals.deductionsCents / 100,
+        net: totals.netCents / 100, assigned: totals.assignedCents / 100, balance: totals.readyCents / 100,
+      });
+    }
   }
   return wb;
 }

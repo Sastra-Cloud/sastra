@@ -2,9 +2,9 @@
 title: "Chat"
 category: "Communication"
 roles: [member, manager, admin]
-keywords: [project people, add people, project membership, default project team, restricted project chat, seen, seen by, read receipt, read status, sent check, double check, attachment failed, file type not allowed, calendar invite, ics file, pull to refresh, refresh messages, unsent draft, image grid, multiple photos, small image preview, image caption, @channel, notify everyone, channel-wide mention, links, hyperlinks, URLs, website preview, link preview, sharing links, scrolling, short window, project manager, scoped project manager, project members, project chat mentions, chat, video, video upload, video compression, already compressed, skip compression, preserve video quality, MP4, MOV, screen recording, video quality, cancel preparation, playback, channel, message, reply, reply to message, quoted reply, original message, edit message, edited, correct typo, delete message, cancel edit, save changes, mention, general, react, reactions, reaction summary, reaction counts, emoji, emoji picker, frequent emoji, frequently used, praying hands, skin tone, right click, context menu, selected text, highlighted text, PWA, quick actions, desktop, Shift F10, long press, touch and hold, haptic feedback, vibration, copy image, copy text, pin, pin message, pinned, pinned messages, unpin, unpin message, pin project, attachment, file, drag and drop, drop files, PowerPoint, ppt, pptx, image, screenshot, paste image, clipboard, inline image, image viewer, zoom, pinch to zoom, lightbox, swipe images, audio, voice message, microphone, recording, transcript, direct message, dm, private message, loading, unread, search, recent projects, members, add member, remove member, private channel, standup conversation, landscape, short screen, composer hidden, mobile, conversation details, message actions, keyboard, newline, grouped messages, last conversation, reopen chat, resume chat, latest messages, scroll to latest, scroll to bottom]
+keywords: [project people, add people, project membership, default project team, restricted project chat, seen, seen by, read receipt, read status, sent check, double check, attachment failed, file type not allowed, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, TIFF, HEIC, ZIP, 7z, RAR, calendar invite, ics file, pull to refresh, refresh messages, unsent draft, image grid, multiple photos, small image preview, image caption, @channel, notify everyone, channel-wide mention, links, hyperlinks, URLs, website preview, link preview, sharing links, scrolling, short window, project manager, scoped project manager, project members, project chat mentions, chat, video, video upload, video compression, already compressed, skip compression, preserve video quality, MP4, MOV, screen recording, video quality, cancel preparation, playback, channel, message, reply, reply to message, quoted reply, original message, edit message, edited, correct typo, delete message, cancel edit, save changes, mention, general, react, reactions, reaction summary, reaction counts, emoji, emoji picker, frequent emoji, frequently used, praying hands, skin tone, right click, context menu, selected text, highlighted text, PWA, quick actions, desktop, Shift F10, long press, touch and hold, haptic feedback, vibration, copy image, copy text, pin, pin message, pinned, pinned messages, unpin, unpin message, pin project, attachment, file, drag and drop, drop files, PowerPoint, ppt, pptx, image, screenshot, paste image, clipboard, inline image, image viewer, zoom, pinch to zoom, lightbox, swipe images, audio, voice message, microphone, recording, transcript, direct message, dm, private message, loading, unread, search, recent projects, members, add member, remove member, private channel, standup conversation, landscape, short screen, composer hidden, mobile, conversation details, message actions, keyboard, newline, grouped messages, last conversation, reopen chat, resume chat, latest messages, scroll to latest, scroll to bottom]
 order: 80
-summary: "Sent and Seen indicators show when teammates view your messages. Chat reopens your last conversation at its newest messages on desktop and mobile. Project chat, team channels, direct messages, clickable links and website previews, voice recordings, video uploads with local compression and playback, replies to specific messages, personal mentions and confirmed @channel alerts, desktop quick actions and right-click menus, mobile reaction gestures, optional haptic feedback, personal emoji suggestions, message editing and deletion, emoji search, pinned messages, drag-and-drop file attachments, and a zoomable image viewer with native image copying."
+summary: "Sent and Seen indicators show when teammates view your messages. Chat reopens your last conversation at its newest messages on desktop and mobile. Project chat, team channels, direct messages, clickable links and website previews, voice recordings, video uploads with local compression and playback, replies to specific messages, personal mentions and confirmed @channel alerts, desktop quick actions and right-click menus, mobile reaction gestures, optional haptic feedback, personal emoji suggestions, message editing and deletion, emoji search, pinned messages, drag-and-drop attachments including Illustrator, InDesign, and Photoshop files, and a zoomable image viewer with native image copying."
 ---
 
 Chat is real-time messaging for the team. Every project has focused channels for its people,
@@ -266,22 +266,24 @@ mention the original author. Use **@mention** when you need to notify them.
 - Attach files inline, add **reactions**, and **pin** important messages so
   everyone can find them again. See **Pinned messages** below.
 - **Drag files into the conversation** or select **Attach files** to add them
-  to your draft. You can drop several files, including PowerPoint presentations
-  (`.ppt` and `.pptx`), documents, images, and videos. Each sent file can be up
-  to 50 MB. Videos can start larger; see **Sending videos** below.
+  to your draft. You can add several files at once. Each sent file can be up
+  to 50 MB. Videos can start larger. See **Sending videos** below.
   Review the file names, add a message, or remove files before selecting
   **Send**. Dropping files does not upload or send them. Files cannot be added
   while messages are loading, an upload is running, or you are recording audio.
-  You can send PDFs, images, Word, Excel and PowerPoint files, text and CSV
-  files, calendar invites (`.ics`), zip files, audio, and videos. Sastra checks
-  a file when you add it. A file type it cannot store is refused straight away
-  with a message, and is not added to your draft. If an upload fails after you
-  send, your own message shows **Attachment failed**; other people do not see
-  an empty failed message.
+  You can send Illustrator (`.ai`, `.ait`), InDesign (`.indd`, `.indt`, `.idml`),
+  Photoshop (`.psd`, `.psb`), EPS, PDFs, Office and OpenDocument files, and iWork
+  files. You can also send images, fonts, e-books, text, CSV, calendar invites
+  (`.ics`), archives such as ZIP, 7z, and RAR, and audio and video files.
+  Design source files and images such as TIFF and HEIC appear as downloads.
+  Sastra checks each file when you add it and shows a message if it cannot
+  accept that file. If an upload fails after you send, your own message shows
+  **Attachment failed** and other people do not see an empty failed message.
 - **Paste an image or screenshot** into the message box, or select **Attach
-  files**. Images appear as previews before sending. You can add text or remove
-  an image, then select **Send** to upload it. Sending shows progress; failed
-  uploads stay in the composer for retry. Sent images appear directly in the
+  files**. Common images such as PNG and JPEG appear as previews before sending.
+  You can add text or remove an image, then select **Send** to upload it.
+  Sending shows progress. Failed uploads stay in the composer for retry.
+  Sent images with previews appear directly in the
   message bubble, with any accompanying text beneath the image. Small images
   have a usable preview area. Single images fit without cropping in a reserved
   preview frame, so loading an image does not move the surrounding messages.

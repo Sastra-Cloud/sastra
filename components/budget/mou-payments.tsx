@@ -12,6 +12,7 @@ import {
   FileSignature,
   FileText,
   Loader2,
+  Link2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -35,6 +36,7 @@ import {
   updatePayment,
   voidMouInvoice,
 } from "@/lib/budget/actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,8 @@ import { usePropState } from "@/hooks/use-prop-state";
 import { useSettle, useSuccessBeat } from "@/hooks/use-settle";
 import { DoneCheck } from "@/components/ui/done-check";
 import { InvoiceImportButton } from "@/components/budget/invoice-import-button";
+import { ExpectedPaymentFundingLink } from "@/components/budget/expected-payment-funding-link";
+import type { ReceivedFundingOption } from "@/lib/donations/mou-link";
 import { expectedNetCents } from "@/lib/budget/compute";
 import {
   basisForFundingPath,
@@ -126,6 +130,8 @@ export type PaymentProposalOption = {
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+const NO_RECEIVED_FUNDING: ReceivedFundingOption[] = [];
 
 type MouTrigger =
   | "on_signing"
@@ -420,7 +426,10 @@ export function MouPayments({
   unlinkedReceivedAmount = 0,
   rightsHref,
   fundingPartner,
+  receivedFunding = NO_RECEIVED_FUNDING,
 }: {
+  /** Reviewed donation receipts eligible for linking, supplied only to donation admins. */
+  receivedFunding?: ReceivedFundingOption[];
   /** The project's funding partner, when one is known. */
   fundingPartner?: { name: string | null; email: string | null };
   /** Sent proposals in this budget scope that a payment can answer. */
@@ -450,7 +459,11 @@ export function MouPayments({
   rightsHref?: string;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [actionPending, start] = useTransition();
+  const [linkPending, setLinkPending] = useState(false);
+  const pending = actionPending || linkPending;
+  const [visibleReceivedFunding, setVisibleReceivedFunding] = usePropState(receivedFunding);
+  const [linkingPaymentId, setLinkingPaymentId] = useState<string | null>(null);
   const [, startEditTransition] = useTransition();
   const [visiblePayments, setVisiblePayments] = usePropState(payments);
   const [adding, setAdding] = useState(false);
@@ -944,7 +957,13 @@ export function MouPayments({
     });
   }
 
-  function beginReceiving(payment: Payment) {
+  function beginReceiving(payment: Payment, recordNew = false) {
+    if (!recordNew && visibleReceivedFunding.some((receipt) => receipt.paymentIds.includes(payment.id))) {
+      setLinkingPaymentId(payment.id);
+      setReceivingId(null);
+      return;
+    }
+    setLinkingPaymentId(null);
     setReceivingId(payment.id);
     setReceivedDate(new Date().toISOString().slice(0, 10));
     setActualNetAmount((expectedNetCents(Math.round(Number(payment.amount) * 100), deductionBps) / 100).toFixed(2));
@@ -1008,7 +1027,12 @@ export function MouPayments({
           </div>
         ) : (
           <ul className="divide-y rounded-md border">
-            {visiblePayments.map((p) => (
+            {visiblePayments.map((p) => {
+              const fundingOptions = p.paidAt ? [] : visibleReceivedFunding.filter((receipt) =>
+                receipt.currency === p.currency && receipt.paymentIds.includes(p.id) && !isOutgoingPaymentTerms(p.notes)
+              );
+              const exactMatches = fundingOptions.filter((receipt) => Math.round(Number(receipt.amount) * 100) === Math.round(Number(p.amount) * 100));
+              return (
               <li
                 key={p.id}
                 id={`mou-payment-${p.id}`}
@@ -1083,12 +1107,24 @@ export function MouPayments({
                       </div>
                     </div>
                     {p.notes ? <p className="max-w-prose whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{p.notes}</p> : null}
+                    {canEdit && fundingOptions.length > 0 ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-info/30 bg-info/5 p-3">
+                      <div className="min-w-0 text-sm">
+                        <p className="font-medium">{exactMatches.length > 0
+                          ? `${exactMatches.length === 1 ? "A recorded donation matches" : `${exactMatches.length} recorded donations match`} this amount`
+                          : "Received funding is available to link"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Link existing funding to mark this expected payment received.</p>
+                      </div>
+                      <Button type="button" size="sm" variant="outline" disabled={pending || savingPaymentId === p.id}
+                        onClick={() => { setLinkingPaymentId(p.id); setReceivingId(null); }}>
+                        <Link2 className="size-4" />Link received funding
+                      </Button>
+                    </div> : null}
                     {p.invoiceHistory.some((invoice) => invoice.status === "void") ? <details className="text-xs text-muted-foreground">
                       <summary className="cursor-pointer">Previous invoices</summary>
                       <div className="mt-2 flex flex-wrap gap-3">{p.invoiceHistory.filter((invoice) => invoice.status === "void").map((invoice) => <FileLink key={invoice.id} intent="preview" href={`/api/invoices/${invoice.id}`} className="underline underline-offset-4">Invoice {invoice.invoiceNumber} · void</FileLink>)}</div>
                     </details> : null}
                     {canEdit ? <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-                      {!p.paidAt && !p.invoice ? <Button size="sm" disabled={pending || savingPaymentId === p.id || generatingInvoiceId === p.id}
+                      {!p.paidAt && !p.invoice ? <Button size="sm" variant={fundingOptions.length > 0 ? "outline" : "default"} disabled={pending || savingPaymentId === p.id || generatingInvoiceId === p.id}
                         onClick={() => Number(p.amount) <= 0 || isOutgoingPaymentTerms(p.notes) ? beginEditing(p) : prepareSavedInvoice(p)}>
                         {generatingInvoiceId === p.id ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
                         {isOutgoingPaymentTerms(p.notes) ? "Review fee" : Number(p.amount) <= 0 ? "Review & invoice" : generatingInvoiceId === p.id ? "Generating invoice…" : "Generate invoice"}
@@ -1119,6 +1155,26 @@ export function MouPayments({
                         </DropdownMenuContent>
                       </DropdownMenu> : null}
                     </div> : null}
+                    {canEdit && linkingPaymentId === p.id && fundingOptions.length > 0 ? <ExpectedPaymentFundingLink
+                      key={p.id}
+                      payment={p}
+                      paymentLabel={`${expectedPaymentTriggerLabel(p.trigger, p.fundingBasis)}${p.invoice ? ` · Invoice ${p.invoice.invoiceNumber}` : ""}`}
+                      receipts={fundingOptions}
+                      onPendingChange={setLinkPending}
+                      onCancel={() => setLinkingPaymentId(null)}
+                      onRecordNew={() => beginReceiving(p, true)}
+                      onLinked={(receipt) => {
+                        setVisiblePayments((current) => current.map((item) => item.id === p.id ? {
+                          ...item,
+                          amount: Number(item.amount) === 0 ? receipt.amount : item.amount,
+                          paidAt: receipt.receivedDate ? new Date(`${receipt.receivedDate}T12:00:00Z`) : new Date(),
+                          receivedAmount: receipt.amount,
+                          donationLinked: true,
+                        } : item));
+                        setVisibleReceivedFunding((current) => current.filter((item) => item.receiptId !== receipt.receiptId));
+                        setLinkingPaymentId(null);
+                      }}
+                    /> : null}
                     {canEdit && receivingId === p.id ? (
                       <div className="basis-full rounded-lg border bg-muted/25 p-3">
                         <p className="mb-3 text-sm font-medium">
@@ -1264,13 +1320,12 @@ export function MouPayments({
                           onSave={saveInvoiceDraft}
                           onDiscard={discardInvoiceDraft}
                         />
-                        <label className="flex items-start gap-2 text-sm">
-                          <input
-                            type="checkbox"
+                        <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+                          <Checkbox
                             className="mt-1"
                             checked={invoiceReviewed}
-                            onChange={(event) =>
-                              setInvoiceReviewed(event.target.checked)
+                            onCheckedChange={(checked) =>
+                              setInvoiceReviewed(checked)
                             }
                           />
                           I reviewed the recipient, message, and attached
@@ -1388,7 +1443,8 @@ export function MouPayments({
                   </>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
 

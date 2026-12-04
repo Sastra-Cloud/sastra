@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
-import { Combobox } from "@base-ui/react/combobox";
-import { ChevronsUpDown } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,23 +64,25 @@ export function FundingReview({ importId, extraction, projects, owners, today }:
     <p className="text-sm text-muted-foreground">Select an existing project for every work before approving. Each work must use a different project.</p>
     {data.allocations.map((row, index) => <div key={index} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
       <Label className="sm:col-span-2">{extraction.projects[index]?.title}</Label>
-      <Combobox.Root items={projects} value={projects.find((project) => project.id === row.projectId) ?? null}
-        itemToStringLabel={(project) => project.title} isItemEqualToValue={(a, b) => a.id === b.id}
-        onValueChange={(project) => update({ allocations: data.allocations.map((item, i) => i === index ? { ...item, projectId: project?.id ?? "" } : item) })}>
-        <div className="relative min-w-0">
-          <Combobox.Input aria-label={`Project for ${extraction.projects[index]?.title}`} aria-invalid={!row.projectId}
-            aria-describedby={!row.projectId ? `mapping-${index}-error` : undefined} placeholder="Search projects…"
-            className="h-10 w-full min-w-0 rounded-md border bg-background py-2 pl-3 pr-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          <Combobox.Trigger aria-label="Show projects" className="absolute inset-y-0 right-0 flex w-10 items-center justify-center"><ChevronsUpDown className="size-4" /></Combobox.Trigger>
-        </div>
-        <Combobox.Portal><Combobox.Positioner sideOffset={4} className="z-50">
-          <Combobox.Popup className="max-h-72 w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-            <Combobox.Empty className="p-3 text-sm text-muted-foreground">No matching projects.</Combobox.Empty>
-            <Combobox.List>{(project: typeof projects[number]) => <Combobox.Item key={project.id} value={project}
-              className="cursor-default rounded-sm px-3 py-2.5 text-sm break-words data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground">{project.title}</Combobox.Item>}</Combobox.List>
-          </Combobox.Popup>
-        </Combobox.Positioner></Combobox.Portal>
-      </Combobox.Root>
+      <Combobox
+        options={projects}
+        value={projects.find(project => project.id === row.projectId) ?? null}
+        getLabel={project => project.title}
+        onValueChange={project => update({ allocations: data.allocations.map((item, i) => i === index ? { ...item, projectId: project?.id ?? "" } : item) })}
+        inputProps={{
+          "aria-label": `Project for ${extraction.projects[index]?.title}`,
+          "aria-invalid": !row.projectId,
+          "aria-describedby": !row.projectId ? `mapping-${index}-error` : undefined,
+          placeholder: "Search projects…",
+          className: "h-10 w-full min-w-0 rounded-md border bg-background py-2 pl-3 pr-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:pr-11",
+        }}
+        triggerLabel="Show projects"
+        triggerClassName="w-10 rounded-none text-inherit focus-visible:ring-0 pointer-coarse:min-w-11"
+        contentClassName="max-h-[min(18rem,var(--available-height))]"
+        optionClassName="block min-h-0 break-words pointer-coarse:min-h-11"
+        empty="No matching projects."
+        showIndicator={false}
+      />
       <Input aria-label="Project allocation" type="number" step="0.01" value={row.amount} onChange={(event) => update({ allocations: data.allocations.map((item, i) => i === index ? { ...item, amount: Number(event.target.value) } : item) })} />
       {!row.projectId && <p id={`mapping-${index}-error`} className="text-sm text-destructive sm:col-span-2">Select the existing project for this work.</p>}
       <p className="text-xs text-muted-foreground sm:col-span-2">Proposed publication deadline: {extraction.projects[index]?.publicationDate ?? "Not stated"}. Existing deadline: {projects.find((project) => project.id === row.projectId)?.dueDate ?? "Not set"}. Review any rights or deadline conflicts separately.</p>
@@ -105,7 +107,7 @@ export function FundingReview({ importId, extraction, projects, owners, today }:
     <p className={reconciled ? "text-sm text-muted-foreground" : "text-sm text-destructive"}>{reconciled ? "Allocations and installments both reconcile to the agreement total." : "Allocations and installments must each match the agreement total."}</p>
     {duplicateMappings && <p role="alert" className="text-sm text-destructive">Map each work to a different project.</p>}
     {missingOwner && <p className="text-sm text-muted-foreground">Choose an invoice owner, or map projects with the same eligible creator to use their default ownership.</p>}
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />I reviewed the source, mappings, amounts, dates, owner, and delivery requirements. These installments are unbilled and unpaid.</label>
+    <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-0.5" checked={confirmed} onCheckedChange={setConfirmed} />I reviewed the source, mappings, amounts, dates, owner, and delivery requirements. These installments are unbilled and unpaid.</label>
     <Button disabled={pending || !confirmed || !reconciled || missingMappings || duplicateMappings || missingOwner} onClick={() => start(async () => {
       try { const result = await approveFundingReview({ ...data, ownerId: data.ownerId ?? inferredOwner,
         installments: data.installments.map((row) => ({ ...row, requirements: row.requirements.map((value) => value.trim()).filter(Boolean) })) });

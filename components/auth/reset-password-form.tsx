@@ -126,6 +126,7 @@ export function ResetPasswordForm({
         <Label htmlFor="new-password">New password</Label>
         <Input
           id="new-password"
+          aria-describedby="reset-password-hint"
           type="password"
           autoComplete="new-password"
           autoFocus
@@ -139,9 +140,6 @@ export function ResetPasswordForm({
             setValidationError(null);
           }}
         />
-        <p className="text-xs text-muted-foreground">
-          Use at least {PASSWORD_MIN_LENGTH} characters.
-        </p>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="confirm-password">Confirm new password</Label>
@@ -154,25 +152,21 @@ export function ResetPasswordForm({
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={pending}
           aria-invalid={validationError ? true : undefined}
-          aria-describedby={
-            validationError ? "reset-password-error" : undefined
-          }
+          aria-describedby="reset-password-hint"
           value={confirmation}
           onChange={(event) => {
             setConfirmation(event.target.value);
             setValidationError(null);
           }}
         />
-      </div>
-      {validationError ? (
         <p
-          id="reset-password-error"
-          className="text-sm text-destructive"
-          role="alert"
+          id="reset-password-hint"
+          aria-live="polite"
+          className={validationError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
         >
-          {validationError}
+          {validationError ?? `Use at least ${PASSWORD_MIN_LENGTH} characters.`}
         </p>
-      ) : null}
+      </div>
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Resetting password…" : "Reset password"}
       </Button>

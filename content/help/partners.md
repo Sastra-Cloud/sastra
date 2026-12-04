@@ -2,7 +2,7 @@
 title: "Partners directory"
 category: "Publishing"
 roles: [manager, admin]
-keywords: [partners, funding partner, sponsor, mou, counterparty, contact, directory, saved partner, multiple contacts, primary contact, funder, organization, proposal partner, new partner, save quotation]
+keywords: [billing address, refresh invoice, invoice address, partners, funding partner, sponsor, mou, counterparty, contact, directory, saved partner, multiple contacts, primary contact, funder, organization, proposal partner, new partner, save quotation]
 order: 65
 summary: "Reusable funding partners, billing addresses, and contacts, saved from Settings, project quotations, sponsorship invoices, or document imports."
 ---
@@ -16,11 +16,23 @@ and MoU counterparties — foundations, churches, sponsors — much like
 Add a partner with a name, optional website, **billing address**, and notes.
 You can enter its first contact's **first name**, **last name**, **email**,
 **phone**, and **role** in the same form; that contact becomes primary.
-The billing address is used on new invoices. Each organization can
+The billing address is used on new invoices. Editing the address in **Settings →
+Partners** also refreshes unsent project invoices that use this partner, including
+older projects that take the partner from their signed agreement. The invoice
+number, amounts, and dates stay the same. Review the updated PDF before sending.
+If a PDF cannot be refreshed, the address still saves. Use **More → Refresh
+invoice** on the expected payment and review its PDF again.
+
+Sent, received, uploaded, Shared MoU, and selected-budget-line invoices keep their
+saved billing details. A project with a different saved partner is not changed.
+Each organization can
 hold **several contacts**, because you often deal with different people at the
 same org. A contact has a **first and last name**, **email**, optional **phone**
-and **role**, and one can be marked the **primary** contact. Add, edit, and
-remove contacts inline; deleting an organization removes its contacts.
+and **role**. Choose the star beside a contact to make it **primary**. New
+contacts and primary changes appear immediately while they save. If a save
+fails, Sastra restores your contact draft or the previous primary contact.
+You can also edit and remove contacts inline. Deleting an organization removes
+its contacts.
 
 ## Filled in by document import
 

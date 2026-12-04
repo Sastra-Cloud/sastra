@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { reviewWirePayment } from "./wire-payment-review";
+import { getFullWirePayment, reviewWirePayment } from "./wire-payment-review";
 const quote = { id: "old", kind: "quote", reviewStatus: "accepted", totalAmount: "1830.00", currency: "USD" };
 const invoice = { ...quote, id: "invoice", kind: "invoice", totalAmount: "1520.00" };
 const full = { id: "full", kind: "full", amount: "1830.00", currency: "USD", quoteId: "old", status: "planned", paidAt: null, wireRequestedAt: null };
@@ -28,4 +28,28 @@ it("does not guess between multiple accepted invoices", () => {
 });
 it("does not use unaccepted invoices", () => {
  expect(reviewWirePayment(full, [full], [{ ...invoice, reviewStatus: "suggested" }])).toEqual({});
+});
+
+it("totals the two scheduled stages of an accepted deposit invoice", () => {
+  const order = { ...invoice, kind: "deposit_invoice" };
+  const firstStage = { ...deposit, amount: "912.11" };
+  const lastStage = { ...final, amount: "607.89" };
+  expect(getFullWirePayment([lastStage, firstStage], [order])).toEqual({
+    deposit: firstStage, final: lastStage, amount: "1520.00", currency: "USD",
+  });
+});
+
+it("blocks a combined wire when the schedule risks mixing or duplicating payments", () => {
+  const invalidSchedules: Parameters<typeof getFullWirePayment>[0][] = [
+    [deposit, final, full],
+    [deposit, { ...final, status: "sending" }],
+    [{ ...deposit, wireRequestedAt: new Date() }, final],
+    [{ ...deposit, paidAt: new Date() }, final],
+    [deposit, { ...final, currency: "EUR" }],
+    [deposit, { ...final, quoteId: "old" }],
+    [deposit, { ...final, amount: "600.00" }],
+  ];
+  for (const payments of invalidSchedules) {
+    expect(getFullWirePayment(payments, [invoice])).toBeNull();
+  }
 });

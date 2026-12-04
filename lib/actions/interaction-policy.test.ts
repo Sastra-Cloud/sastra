@@ -10,6 +10,12 @@ it("keeps project permission grants immediate after confirmation and removal con
   expect(interactionModeFor("removeProjectManager")).toBe("confirmed-destructive");
 });
 
+it("keeps money moved by Book series review-first and ordinary goal edits optimistic", () => {
+  expect(interactionModeFor("confirmSeriesTransfer")).toBe("progress");
+  expect(interactionModeFor("saveSeriesBookPlan")).toBe("optimistic");
+  expect(interactionModeFor("removeSeriesBook")).toBe("confirmed-destructive");
+});
+
 it("keeps cross-app identity and ownership changes review-first", () => {
   expect(interactionModeFor("findLectioProjectMatches")).toBe("read");
   expect(interactionModeFor("createLectioProjectForReview")).toBe("progress");
@@ -42,10 +48,14 @@ describe("client action interaction policy", () => {
   it("keeps chat messages and quoted replies optimistic, and picked, pasted, or dropped uploads progress-based", () => {
     expect(interactionModeFor("postMessage")).toBe("optimistic");
     expect(interactionModeFor("uploadToMessage")).toBe("progress");
+    expect(interactionModeFor("uploadWikiFile")).toBe("progress");
+    expect(interactionModeFor("wikiUploadError")).toBe("read");
     expect(interactionModeFor("prepareChatVideo")).toBe("progress");
   });
   it("keeps reviewed printer-payment confirmation immediate with rollback", () => {
     expect(interactionModeFor("markPrintPaymentPaid")).toBe("optimistic");
+    expect(interactionModeFor("markPrintPaymentWireSent")).toBe("optimistic");
+    expect(interactionModeFor("undoPrintPaymentWireSent")).toBe("optimistic");
   });
   it('keeps support submissions and attachments progress-based', () => {
     expect(interactionModeFor("downloadSupportAttachment")).toBe("progress");
@@ -107,8 +117,10 @@ describe("client action interaction policy", () => {
     expect(interactionModeFor("sendPrintRfq")).toBe("progress");
     expect(interactionModeFor("draftPrintEstimate")).toBe("progress");
     expect(interactionModeFor("selectPrintEstimateQuote")).toBe("progress");
+    expect(interactionModeFor("savePrintEstimateShipping")).toBe("progress");
     expect(interactionModeFor("stopUsingPrintEstimateQuote")).toBe("progress");
     expect(interactionModeFor("sendWireRequest")).toBe("progress");
+    expect(interactionModeFor("draftFullWireRequest")).toBe("progress");
     expect(interactionModeFor("consolidatePrintInvoicePayment")).toBe("progress");
     expect(interactionModeFor("reviewPrintWirePayment")).toBe("read");
     expect(interactionModeFor("sendThreadReply")).toBe("progress");
@@ -150,6 +162,7 @@ describe("client action interaction policy", () => {
   it("keeps project lifecycle changes optimistic", () => {
     expect(interactionModeFor("createProposalBudget")).toBe("navigation");
     expect(interactionModeFor("updateProjectStatus")).toBe("optimistic");
+    expect(interactionModeFor("reopenProject")).toBe("optimistic");
     expect(interactionModeFor("updateProjectTitle")).toBe("optimistic");
   });
 
@@ -175,8 +188,15 @@ describe("client action interaction policy", () => {
   });
 
   it("keeps invoice extraction and receipt recording progress-based", () => {
+    expect(interactionModeFor("updatePartner")).toBe("progress");
     expect(interactionModeFor("createImportForPaymentInvoice")).toBe("progress");
     expect(interactionModeFor("applyImportedInvoice")).toBe("progress");
+  });
+
+  it("keeps directory contact additions and primary changes optimistic", () => {
+    expect(interactionModeFor("addPartnerContact")).toBe("optimistic");
+    expect(interactionModeFor("setPrimaryPartnerContact")).toBe("optimistic");
+    expect(interactionModeFor("createContact")).toBe("optimistic");
   });
 
   it("keeps email rights documents review-first", () => {
@@ -190,6 +210,7 @@ describe("client action interaction policy", () => {
     expect(interactionModeFor("addAcceptedPrintQuoteBudgetLine")).toBe(
       "optimistic"
     );
+    expect(interactionModeFor("saveShippingEstimate")).toBe("optimistic");
     expect(interactionModeFor("updateBudgetLine")).toBe("optimistic");
     expect(interactionModeFor("deleteBudgetLine")).toBe(
       "confirmed-destructive"
@@ -259,6 +280,7 @@ describe("client action interaction policy", () => {
 
   it("keeps Google authorization pending until the external consent flow", () => {
     expect(interactionModeFor("linkSocial")).toBe("progress");
+    expect(interactionModeFor("startProjectDriveFolderPicker")).toBe("progress");
   });
 
   it("keeps email draft persistence truthful and discard confirmed", () => {

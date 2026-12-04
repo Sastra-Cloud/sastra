@@ -46,9 +46,9 @@ export function ChatWorkspaceShell({
         ref={workspaceRef}
         data-mobile-conversation={activeChannelId ? "" : undefined}
         className={cn(
-          "grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]",
+          "contents min-w-0 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-5",
           activeChannelId &&
-            "conversation-route h-[var(--conversation-height,calc(100dvh-7.5rem))] min-h-0 overflow-hidden"
+            "lg:h-[var(--conversation-height,calc(100dvh-7.5rem))] lg:min-h-0 lg:overflow-hidden"
         )}
       >
         <aside
@@ -71,9 +71,10 @@ export function ChatWorkspaceShell({
           />
         </aside>
         <div
+          key={activeChannelId ? "conversation" : "list"}
           className={cn(
             "min-w-0",
-            activeChannelId && "h-full min-h-0 overflow-hidden"
+            activeChannelId && "conversation-route h-full min-h-0 overflow-hidden"
           )}
         >
           {children}

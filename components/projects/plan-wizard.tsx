@@ -11,6 +11,7 @@ import {
   generateProjectPlan,
 } from "@/lib/projects/task-plan-actions";
 import type { ProposedPlan } from "@/lib/ai/types";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -360,11 +361,10 @@ export function PlanWizard({
                     placeholder="days"
                     aria-label="Duration days"
                   />
-                  <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-center gap-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
+                    <Checkbox
                       checked={ph.tasks.some((t) => t.isPerUnit)}
-                      onChange={(e) => setPhasePerUnit(i, e.target.checked)}
+                      onCheckedChange={(checked) => setPhasePerUnit(i, checked)}
                     />
                     per {units.singular}
                   </label>

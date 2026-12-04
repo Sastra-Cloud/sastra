@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { ChatReaction } from "@/lib/chat/queries";
 import { summarizeReactions } from "@/lib/chat/reaction-summary";
@@ -39,14 +40,14 @@ export function MessageReactions({ reactions, isOwn, pending, onReact }: {
       {summary.total ? <>
         <p className="shrink-0 px-1 pb-2 text-xs text-muted-foreground">Tap an emoji to add or remove your reaction.</p>
         <ul className="min-h-0 space-y-1 overflow-y-auto overscroll-contain p-1" aria-label="All message reactions">
-          {summary.ordered.map(reaction => <li key={reaction.emoji}><button type="button" disabled={pending} aria-pressed={reaction.mine}
+          {summary.ordered.map(reaction => <li key={reaction.emoji}><Toggle variant={null} disabled={pending} pressed={reaction.mine}
             aria-label={`${reaction.mine ? "Remove your" : "Add your"} ${reaction.emoji} reaction, ${reaction.count} ${reaction.count === 1 ? "reaction" : "reactions"}`}
-            onClick={() => { if (pending) return; setOpen(false); onReact(reaction.emoji); }}
-            className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring active:bg-muted aria-pressed:border-primary/50 aria-pressed:bg-primary/10 disabled:opacity-60">
+            onPressedChange={() => { if (pending) return; setOpen(false); onReact(reaction.emoji); }}
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring active:bg-muted data-[pressed]:border-primary/50 data-[pressed]:bg-primary/10 disabled:opacity-60">
             <span aria-hidden="true" className="text-2xl leading-none">{reaction.emoji}</span>
             {reaction.mine ? <span aria-hidden="true" className="inline-flex items-center gap-1 text-xs font-medium"><Check className="size-3.5" />Yours</span> : null}
             <span aria-hidden="true" className="ml-auto text-sm tabular-nums">{reaction.count}</span>
-          </button></li>)}
+          </Toggle></li>)}
         </ul>
       </> : <p className="px-1 py-5 text-sm text-muted-foreground" role="status">No reactions yet.</p>}
     </SheetContent> : null}

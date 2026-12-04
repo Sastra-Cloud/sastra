@@ -51,6 +51,8 @@ a component.
 | Saved column layout of one kind of donation CSV | **CSV format** | template, mapping, profile | Donations → Import history → Saved CSV formats |
 | Partner support priced by book and sponsored copies | **sponsorship** | book sale | separate from production MoUs |
 | Received book sponsorship money held for later use | **sponsorship funds** | budget funding | has its own received, used, and available balance |
+| Book projects with one fundraising goal | **book series** | campaign (for the group of books) | Campaign refers to the giving platform’s imported campaign. |
+| Money given for a whole book series | **series fund** | sponsorship funds | Assign funds to a book after confirming the donation. |
 | Optional workspace feature | **module** | plugin (for workspace features) | admins enable modules in Settings |
 
 ## Print

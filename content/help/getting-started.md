@@ -143,9 +143,7 @@ a budget, a proposal, or a print run. Guided setup fills in what Sastra already
 knows, such as the printer, the partner, and the book size. The Budget and Print
 tabs also show **steps**: a short list of what is done and what to do next, with
 one button for the next step. Guided setup always has a **Skip** link, and every tip
-has a close button, so they never get in your way. On your first visits, a tip
-above the round sparkle button in the bottom corner shows where to ask the
-assistant for help. When you know the app well,
+has a close button, so they never get in your way. On desktop, a tip above the round sparkle button introduces the assistant. On phones, the sparkle button is in the top bar, and the account menu includes the appearance toggle. When you know the app well,
 turn all of it off in one place: **Settings ▸ Profile ▸ Show helpful guidance**.
 
 If a page cannot load, **Try again** retries it without making you hunt for the

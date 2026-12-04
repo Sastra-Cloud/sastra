@@ -79,6 +79,21 @@ describe("budget approval fingerprint", () => {
     expect(after).not.toBe(before);
   });
 
+  it("keeps approval on a saved printing and shipping option when only the working budget's tier changes", () => {
+    const presentation = { mode: "itemized", printOptions: [
+      { sourceQuoteId: "quote", quantity: 1000, printingCostCents: 156000, shippingCostCents: 17000, partnerAmountCents: 200000, label: "Printing and shipping", currency: "USD" },
+    ] } as BudgetPresentation;
+    const workingItems: BudgetLine[] = [
+      { ...item, id: "printing", category: "print_ship", amount: "1560.00" },
+      { ...item, id: "shipping", category: "shipping_handling", amount: "170.00" },
+    ];
+    const fingerprint = budgetApprovalFingerprint(settings, [item, ...workingItems], presentation);
+    const otherTier = workingItems.map(line => ({ ...line, amount: "290.00" }));
+    expect(budgetApprovalFingerprint(settings, [item, ...otherTier], presentation)).toBe(fingerprint);
+    const revised = { ...presentation, printOptions: [{ ...presentation.printOptions[0], shippingCostCents: 29000 }] };
+    expect(budgetApprovalFingerprint(settings, [item, ...workingItems], revised)).not.toBe(fingerprint);
+  });
+
   it("ignores funding progress, actual spend, notes, and timestamps", () => {
     const before = budgetApprovalFingerprint(settings, [item]);
     const after = budgetApprovalFingerprint(settings, [

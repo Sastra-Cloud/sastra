@@ -53,7 +53,7 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
   const steps: GuideStepDraft[] = [];
   // The printing cost is kept in step with the Print tab; it is not a cost the
   // person types, so it has its own step and never counts as a missing amount.
-  const ownItems = input.items.filter((item) => item.category !== "print_ship");
+  const ownItems = input.items.filter((item) => item.category !== "print_ship" && item.category !== "shipping_handling");
   const hasItems = ownItems.length > 0;
   const costCents = ownItems.reduce((sum, item) => sum + cents(item.amount), 0);
 
@@ -91,7 +91,7 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
     done: hasItems && zeroCount === 0,
     fact: !hasItems
       ? input.items.length > 0
-        ? "Only the printing cost is here. Guided setup adds the other costs."
+        ? "Guided setup adds the publishing costs."
         : "No costs yet. Guided setup asks for the book size and the costs. It takes about two minutes."
       : zeroCount > 0
         ? `${plural(zeroCount, "cost")} ${zeroCount === 1 ? "has" : "have"} no amount yet. Enter an amount or remove ${zeroCount === 1 ? "it" : "them"}.`
@@ -112,7 +112,7 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
       done: printCents > 0,
       fact:
         printCents > 0
-          ? `Print and shipping: ${money(printCents)}`
+          ? `Printing: ${money(printCents)}`
           : awaitingPrice
             ? "Waiting for a printer’s price. It appears here when you review it on the Print tab."
             : input.printing === "optional"

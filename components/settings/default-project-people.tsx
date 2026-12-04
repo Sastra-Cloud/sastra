@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { applyDefaultProjectPeople, previewDefaultProjectPeople, saveDefaultProjectPeople } from "@/lib/projects/people-actions";
 import { confirmDialog } from "@/lib/dialog-requests";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
@@ -71,8 +72,8 @@ export function DefaultProjectPeople({ people, defaultIds }: {
       </div>
       <div className="grid gap-1 sm:grid-cols-2">
         {people.map(person => <label key={person.id} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted">
-          <input type="checkbox" aria-label={person.name} checked={selected.includes(person.id)} className="size-4 shrink-0 accent-primary" onChange={e => {
-            setSelected(current => e.target.checked ? [...current, person.id] : current.filter(id => id !== person.id)); setPreview(null); setStatus("");
+          <Checkbox aria-label={person.name} checked={selected.includes(person.id)} onCheckedChange={(checked) => {
+            setSelected(current => checked ? [...current, person.id] : current.filter(id => id !== person.id)); setPreview(null); setStatus("");
           }} />
           <UserAvatar name={person.name} image={person.image} size="sm" />
           <span className="min-w-0 break-words text-sm">{person.name}</span>

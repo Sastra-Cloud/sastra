@@ -14,6 +14,7 @@ import {
   TaskDriveFilesPicker,
   TaskDriveFolderPicker,
 } from "@/components/tasks/drive-picker";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -491,12 +492,8 @@ export function CreateTaskDialog({
                     ) : null}
                   </div>
 
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="isMilestone"
-                      className="size-4"
-                    />
+                  <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+                    <Checkbox name="isMilestone" submitOnEnter={false} />
                     Mark as milestone
                   </label>
 

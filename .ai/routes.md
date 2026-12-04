@@ -7,6 +7,8 @@
 - `/agreements` -> `app/(app)/agreements/page.tsx`
 - `/agreements/review/[importId]` -> `app/(app)/agreements/review/[importId]/page.tsx`
 - `/assistant` -> `app/(app)/assistant/page.tsx`
+- `/book-series/[id]` -> `app/(app)/book-series/[id]/page.tsx`
+- `/book-series` -> `app/(app)/book-series/page.tsx`
 - `/chat/[channelId]` -> `app/(app)/chat/[channelId]/page.tsx`
 - `/chat` -> `app/(app)/chat/page.tsx`
 - `/correspondence/[threadId]` -> `app/(app)/correspondence/[threadId]/page.tsx`
@@ -138,9 +140,11 @@
 - `GET` `/api/users/[id]/avatar` -> `app/api/users/[id]/avatar/route.ts`
 - `GET` `/api/version` -> `app/api/version/route.ts`
 - `GET | PUT` `/api/wiki/media/[id]/captions` -> `app/api/wiki/media/[id]/captions/route.ts`
+- `GET` `/api/wiki/media/[id]/download` -> `app/api/wiki/media/[id]/download/route.ts`
 - `GET` `/api/wiki/media/[id]/image` -> `app/api/wiki/media/[id]/image/route.ts`
 - `GET` `/api/wiki/media/[id]/poster` -> `app/api/wiki/media/[id]/poster/route.ts`
 - `GET` `/api/wiki/media/[id]/video-token` -> `app/api/wiki/media/[id]/video-token/route.ts`
+- `POST` `/api/wiki/media/file/upload` -> `app/api/wiki/media/file/upload/route.ts`
 - `POST` `/api/wiki/media/image/complete` -> `app/api/wiki/media/image/complete/route.ts`
 - `POST` `/api/wiki/media/image/presign` -> `app/api/wiki/media/image/presign/route.ts`
 - `POST` `/api/wiki/media/video/complete` -> `app/api/wiki/media/video/complete/route.ts`

@@ -18,6 +18,7 @@ import { user } from "./auth";
 import { emailMessages, emailThreads } from "./email";
 import { files } from "./files";
 import { projects } from "./projects";
+import type { QuoteShipping } from "@/lib/print/quote-shipping";
 import type { PrintReviewFlag } from "@/lib/print/review-flags";
 
 /** Printer/vendor contacts used to identify print correspondence and RFQs. */
@@ -183,6 +184,7 @@ export const printQuotes = pgTable(
     deliveryLocation: text("delivery_location"),
     paymentTerms: text("payment_terms"),
     rawExtract: jsonb("raw_extract"),
+    shippingEstimate: jsonb("shipping_estimate").$type<QuoteShipping>(),
     // Fields a manager should double-check (AI/regex disagreement, total mismatch,
     // assumed currency, ambiguous date). Empty/null = nothing to review.
     reviewFlags: jsonb("review_flags").$type<PrintReviewFlag[]>(),
@@ -234,6 +236,8 @@ export const printPayments = pgTable(
     wireEmailThreadId: uuid("wire_email_thread_id").references(() => emailThreads.id, {
       onDelete: "set null",
     }),
+    wireSentAt: timestamp("wire_sent_at"),
+    wireSentBy: text("wire_sent_by").references(() => user.id, { onDelete: "set null" }),
     paidAt: timestamp("paid_at"),
     paidBy: text("paid_by").references(() => user.id, { onDelete: "set null" }),
     notes: text("notes"),

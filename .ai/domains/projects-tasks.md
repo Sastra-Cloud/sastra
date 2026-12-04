@@ -63,6 +63,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/projects/project-management-provider.tsx`
 - `components/projects/project-managers.tsx`
 - `components/projects/project-people-manager.tsx`
+- `components/projects/project-settings-dialog.test.tsx`
 - `components/projects/project-settings-dialog.tsx`
 - `components/projects/project-surface-notes.tsx`
 - `components/projects/project-tabs.tsx`
@@ -95,5 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/tasks/task-time-section.tsx`
 - `components/tasks/tasks-hub.tsx`
 - `components/workload/workload-board.tsx`
-- `components/workload/workload-view.tsx`
-... 107 more
+... 110 more

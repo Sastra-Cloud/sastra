@@ -17,18 +17,22 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toggle } from "@/components/ui/toggle";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SeriesAllocationFields, seriesRefundPreview, type FundingDestination } from "./series-allocation-fields";
+import { toCents } from "@/lib/budget/reconcile-math";
 import {
   confirmDonationAllocations,
   reopenDonationDuplicates,
@@ -49,12 +53,20 @@ import type {
   DonationAllocationDraft,
   DonationCsvFormatDTO,
   DonationRowDTO,
+  DonationSeriesDraft,
   DonationWorkspaceDTO,
 } from "@/lib/donations/types";
 import { cn } from "@/lib/utils";
+import { SearchablePicker } from "@/components/ui/searchable-picker";
 
-type Tab = "review" | "unallocated" | "posted" | "history";
+type Tab = "all" | "review" | "unallocated" | "posted" | "history";
 const PAGE_SIZE = 25;
+const EMPTY_TAB_MESSAGES = {
+  all: "Imported donations will appear here.",
+  review: "New imported donations will appear here for review.",
+  unallocated: "Donations kept outside a project will appear here.",
+  posted: "Confirmed project allocations will appear here.",
+};
 
 function money(value: string | number, currency: string) {
   return new Intl.NumberFormat(undefined, {
@@ -65,21 +77,29 @@ function money(value: string | number, currency: string) {
 }
 
 function linkedProjects(row: DonationRowDTO) {
-  return [...new Set(row.allocations.map((item) => item.projectTitle))].join(
+  return [...new Set([...row.allocations.map((item) => item.projectTitle), ...(row.seriesAllocations ?? []).map(item => item.seriesTitle)])].join(
     " · "
   );
 }
 
 /** What the list shows before a donation has project links. */
 function matchSummary(row: DonationRowDTO) {
-  if (row.reviewStatus !== "possible_duplicate") return row.suggestion.summary;
+  if (row.reviewStatus !== "possible_duplicate") {
+    const match = row.seriesSuggestion;
+    return match ? `${match.source === "campaign" ? "Campaign matches" : "Note names"} ${match.name}.` : row.suggestion.summary;
+  }
   return row.duplicateOf
     ? `Same as ${row.duplicateOf.sourceFilename}, row ${row.duplicateOf.sourceRowNumber}`
     : "Same as a donation Sastra already has";
 }
 
+function matchConfidence(row: DonationRowDTO) {
+  const match = row.seriesSuggestion;
+  return match ? (match.source === "campaign" && !match.conflict ? "strong" : "possible") : row.suggestion.confidence;
+}
+
 function linkedProjectCount(row: DonationRowDTO) {
-  return new Set(row.allocations.map(item => item.projectId)).size;
+  return new Set([...row.allocations.map(item => item.projectId), ...(row.seriesAllocations ?? []).map(item => item.seriesId)]).size;
 }
 
 function statusLabel(status: DonationRowDTO["reviewStatus"]) {
@@ -146,6 +166,7 @@ function ConfidenceBadge({
 }
 
 function belongsToTab(row: DonationRowDTO, tab: Tab) {
+  if (tab === "all") return true;
   if (tab === "review") {
     return (
       row.reviewStatus === "needs_review" ||
@@ -167,14 +188,8 @@ function belongsToTab(row: DonationRowDTO, tab: Tab) {
   return false;
 }
 
-export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
-  const [tab, setTab] = useState<Tab>(
-    data.summary.needsReviewCount > 0
-      ? "review"
-      : data.summary.unallocatedCount > 0
-        ? "unallocated"
-        : "posted"
-  );
+export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorkspaceDTO; preferPosted?: boolean }) {
+  const [tab, setTab] = useState<Tab>(preferPosted ? "posted" : "all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
@@ -188,8 +203,21 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
   const panelRef = useRef<HTMLDivElement>(null);
 
+  const possibleDuplicates = useMemo(
+    () => data.donations.filter((row) => row.reviewStatus === "possible_duplicate"),
+    [data.donations]
+  );
+  if (duplicatesOnly && possibleDuplicates.length === 0) {
+    setDuplicatesOnly(false);
+    setPage(0);
+  }
+
+  const query = search.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const amountQuery = query.replace(/[\p{Sc},\s]/gu, "");
+    const amount = /^-?\d+(?:\.\d{1,2})?$/.test(amountQuery)
+      ? Number(amountQuery)
+      : null;
     return data.donations.filter((row) => {
       if (!belongsToTab(row, tab)) return false;
       if (
@@ -200,17 +228,20 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
         return false;
       }
       if (!query) return true;
+      if (amount !== null && Number(row.amount) === amount) return true;
       return [
         row.donor,
         row.notes,
         row.campaign,
         row.suggestion.summary,
+        row.seriesSuggestion?.name,
         ...row.allocations.map((allocation) => allocation.projectTitle),
+        ...(row.seriesAllocations ?? []).map(item => item.seriesTitle),
       ]
         .filter(Boolean)
         .some((value) => value!.toLowerCase().includes(query));
     });
-  }, [data.donations, duplicatesOnly, search, tab]);
+  }, [data.donations, duplicatesOnly, query, tab]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = filtered.slice(
@@ -223,10 +254,8 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
       ? selectedCandidate
       : (visible[0] ?? null);
 
-  const possibleDuplicates = data.donations.filter(
-    (row) => row.reviewStatus === "possible_duplicate"
-  );
   const selectable = tab === "review";
+  const showConfidence = tab === "review" || tab === "unallocated";
   const checkedRows = selectable
     ? filtered.filter((row) => checkedIds.has(row.id))
     : [];
@@ -234,7 +263,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
     (row) => row.reviewStatus === "possible_duplicate"
   );
   const checkedWaiting = checkedRows.filter(
-    (row) => row.reviewStatus === "needs_review" && !row.allocations.length
+    (row) => row.reviewStatus === "needs_review" && !linkedProjectCount(row)
   );
   const allVisibleChecked =
     visible.length > 0 && visible.every((row) => checkedIds.has(row.id));
@@ -245,6 +274,12 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
     setPage(0);
     setSelectedId(null);
     setCheckedIds(new Set());
+  }
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    setPage(0);
+    setSelectedId(null);
   }
 
   function toggleChecked(ids: string[], checked: boolean) {
@@ -308,9 +343,6 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
       }
       toggleChecked(ids, false);
       advanceFrom(ids);
-      if (duplicatesOnly && result.resolved === possibleDuplicates.length) {
-        setDuplicatesOnly(false);
-      }
       const resolved = result.resolved ?? 0;
       toast.success(
         `Marked ${resolved} duplicate${resolved === 1 ? "" : "s"}.${
@@ -381,10 +413,11 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex max-w-full gap-1 overflow-x-auto border-b">
+    <Tabs value={tab} onValueChange={(value) => { if (value !== null) changeTab(value); }} className="block space-y-4">
+      <TabsList unstyled aria-label="Donations views" className="flex max-w-full gap-1 overflow-x-auto border-b">
         {(
           [
+            ["all", "All", data.donations.length, null],
             [
               "review",
               "Needs review",
@@ -406,17 +439,12 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
             ["history", "Import history", data.imports.length, null],
           ] as const
         ).map(([value, label, count, amount]) => (
-          <button
+          <TabsTrigger
+            unstyled
             key={value}
-            type="button"
-            aria-pressed={tab === value}
-            onClick={() => changeTab(value)}
-            className={cn(
-              "flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors",
-              tab === value
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
+            value={value}
+            onClick={() => { if (tab === value) changeTab(value); }}
+            className="flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground"
           >
             <span>
               {label}
@@ -429,14 +457,16 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums">
               {count}
             </span>
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
       {tab === "history" ? (
-        <ImportHistory data={data} />
+        <TabsContent unstyled value="history">
+          <ImportHistory data={data} />
+        </TabsContent>
       ) : (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
+        <TabsContent unstyled value={tab} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
           <Card className="min-w-0 lg:order-1">
             <CardHeader className="space-y-3 border-b pb-4">
               {tab === "review" && possibleDuplicates.length > 0 ? (
@@ -456,19 +486,18 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button
-                      type="button"
+                    <Toggle
                       variant="outline"
                       size="sm"
-                      aria-pressed={duplicatesOnly}
-                      onClick={() => {
-                        setDuplicatesOnly((value) => !value);
+                      pressed={duplicatesOnly}
+                      onPressedChange={(pressed) => {
+                        setDuplicatesOnly(pressed);
                         setPage(0);
                         setSelectedId(null);
                       }}
                     >
                       {duplicatesOnly ? "Show all" : "Show only these"}
-                    </Button>
+                    </Toggle>
                     <Button
                       type="button"
                       size="sm"
@@ -493,12 +522,8 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(0);
-                    setSelectedId(null);
-                  }}
-                  placeholder="Search donor, note, or project"
+                  onChange={(event) => changeSearch(event.target.value)}
+                  placeholder={data.series?.length ? "Search donor, amount, project, or series" : "Search donor, amount, note, or project"}
                   className="pl-9"
                   aria-label="Search donations"
                 />
@@ -582,17 +607,25 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                 <div className="px-5 py-14 text-center">
                   <CircleHelp className="mx-auto size-8 text-muted-foreground" />
                   <p className="mt-3 font-medium">
-                    {search
+                    {query
                       ? "No donations match this search"
                       : "No donations here"}
                   </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {tab === "review"
-                      ? "New imported donations will appear here for review."
-                      : tab === "unallocated"
-                        ? "Donations kept outside a project will appear here."
-                        : "Confirmed project allocations will appear here."}
-                  </p>
+                  {query ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => changeSearch("")}
+                    >
+                      Clear search
+                    </Button>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {EMPTY_TAB_MESSAGES[tab]}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <>
@@ -624,10 +657,10 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                           </th>
                           <th className="px-4 py-3 font-medium">
                             {tab === "posted"
-                              ? "Linked projects"
+                              ? (data.series?.length ? "Funding destinations" : "Linked projects")
                               : "Project match"}
                           </th>
-                          {tab !== "posted" ? (
+                          {showConfidence ? (
                             <th className="px-4 py-3 font-medium">
                               Confidence
                             </th>
@@ -635,7 +668,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                           <th
                             className={cn(
                               "px-4 py-3 font-medium",
-                              tab !== "posted" && "hidden 2xl:table-cell"
+                              showConfidence && "hidden 2xl:table-cell"
                             )}
                           >
                             Status
@@ -701,14 +734,14 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                                   linkedProjects(row) || matchSummary(row)
                                 }
                               >
-                                {row.allocations.length
+                                {linkedProjectCount(row)
                                   ? linkedProjects(row)
                                   : matchSummary(row)}
                               </p>
                             </td>
-                            {tab !== "posted" ? (
+                            {showConfidence ? (
                               <td className="px-4 py-3">
-                                {row.allocations.length ? (
+                                {linkedProjectCount(row) ? (
                                   <span className="text-xs text-muted-foreground">
                                     Saved links
                                   </span>
@@ -718,7 +751,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                                   </span>
                                 ) : (
                                   <ConfidenceBadge
-                                    confidence={row.suggestion.confidence}
+                                    confidence={matchConfidence(row)}
                                   />
                                 )}
                               </td>
@@ -726,7 +759,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                             <td
                               className={cn(
                                 "px-4 py-3",
-                                tab !== "posted" && "hidden 2xl:table-cell"
+                                showConfidence && "hidden 2xl:table-cell"
                               )}
                             >
                               <StatusBadge status={row.reviewStatus} />
@@ -735,7 +768,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                               <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`${row.allocations.length ? "View" : "Review"} donation from ${row.donor}`}
+                                aria-label={`${linkedProjectCount(row) ? "View" : "Review"} donation from ${row.donor}`}
                                 onClick={() => choose(row)}
                               >
                                 <ArrowRight className="size-4" />
@@ -779,7 +812,7 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                               <span>{row.donationDate}</span>
                               <StatusBadge status={row.reviewStatus} />
                             </span>
-                            {row.allocations.length ? (
+                            {linkedProjectCount(row) ? (
                               <span className="mt-1 block truncate text-xs text-muted-foreground">
                                 {linkedProjects(row)}
                               </span>
@@ -790,11 +823,11 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
                               {money(row.amount, row.currency)}
                             </span>
                             <span className="mt-1 block text-xs text-muted-foreground">
-                              {row.allocations.length
-                                ? `${linkedProjectCount(row)} linked ${linkedProjectCount(row) === 1 ? "project" : "projects"}`
-                                : row.suggestion.confidence === "none"
+                              {linkedProjectCount(row)
+                                ? `${linkedProjectCount(row)} linked ${row.seriesAllocations?.length ? (linkedProjectCount(row) === 1 ? "destination" : "destinations") : (linkedProjectCount(row) === 1 ? "project" : "projects")}`
+                                : matchConfidence(row) === "none"
                                   ? "No suggestion"
-                                  : row.suggestion.confidence === "strong"
+                                  : matchConfidence(row) === "strong"
                                     ? "Strong match"
                                     : "Possible match"}
                             </span>
@@ -852,10 +885,12 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
           >
             {selected ? (
               <DonationReviewPanel
-                key={`${selected.id}-${selected.reviewStatus}-${JSON.stringify(selected.allocations)}`}
+                key={`${selected.id}-${selected.reviewedVersion ?? `${selected.reviewStatus}-${JSON.stringify(selected.allocations)}`}`}
                 donation={selected}
                 projects={data.projects}
                 mouPayments={data.mouPayments}
+                series={data.series?.filter(item => item.currency === selected.currency) ?? []}
+                refundSources={data.seriesRefundSources ?? []}
                 onDone={
                   tab === "review"
                     ? () => advanceFrom([selected.id])
@@ -871,9 +906,9 @@ export function DonationsWorkspace({ data }: { data: DonationWorkspaceDTO }) {
               </Card>
             )}
           </div>
-        </div>
+        </TabsContent>
       )}
-    </div>
+    </Tabs>
   );
 }
 
@@ -1066,12 +1101,16 @@ function DonationReviewPanel({
   donation,
   projects,
   mouPayments,
+  series,
+  refundSources,
   onDone,
   onUndoDuplicate,
 }: {
   donation: DonationRowDTO;
   projects: DonationWorkspaceDTO["projects"];
   mouPayments: DonationWorkspaceDTO["mouPayments"];
+  series: NonNullable<DonationWorkspaceDTO["series"]>;
+  refundSources: NonNullable<DonationWorkspaceDTO["seriesRefundSources"]>;
   /** Called after a decision that moves the donation out of review. */
   onDone?: () => void;
   onUndoDuplicate?: (donationId: string) => void;
@@ -1082,19 +1121,53 @@ function DonationReviewPanel({
     "allocation" | "unallocated" | "duplicate" | null
   >(null);
   const [reason, setReason] = useState("");
+  const focusAfterEdit = useRef<string | null>(null);
   const projectById = new Map(projects.map((project) => [project.id, project]));
-  const [allocations, setAllocations] = useState<DonationAllocationDraft[]>(
-    () => initialDonationAllocationDrafts(donation, projects, mouPayments)
+  const matched = donation.seriesSuggestion;
+  const preferSeries = matched?.source === "campaign" && !matched.conflict ? matched : undefined;
+  const [allocations, setAllocations] = useState<DonationAllocationDraft[]>(() =>
+    preferSeries || donation.seriesAllocations?.length ? donation.allocations : initialDonationAllocationDrafts(donation, projects, mouPayments)
   );
-  const currentPosted = donation.allocations.length > 0;
+  const [seriesRows, setSeriesRows] = useState<DonationSeriesDraft[]>(() =>
+    donation.seriesAllocations?.length ? donation.seriesAllocations : preferSeries
+      ? [{ key: `matched-${preferSeries.id}`, seriesId: preferSeries.id, seriesTitle: preferSeries.name, amount: donation.amount, netAmount: donation.amount }]
+      : []
+  );
+  useEffect(() => {
+    if (!focusAfterEdit.current) return;
+    document.getElementById(focusAfterEdit.current)?.focus();
+    focusAfterEdit.current = null;
+  }, [allocations, seriesRows]);
+  const currentPosted = donation.allocations.length > 0 || Boolean(donation.seriesAllocations?.length);
   const [editing, setEditing] = useState(!currentPosted);
+  const [conflictReviewed, setConflictReviewed] = useState(false);
+  const hasSeriesOptions = Boolean(series.some(item => item.status !== "archived") || seriesRows.length);
+  const destinations = useMemo<FundingDestination[]>(() => [
+    ...series.filter(item => item.status !== "archived").map(item => ({
+      id: `series:${item.id}`, kind: "series" as const, targetId: item.id, label: item.name,
+      detail: item.status === "closed" ? "Series fund · Fundraising closed" : "Series fund",
+    })),
+    ...projects.map(project => ({
+      id: `project:${project.id}`, kind: "project" as const, targetId: project.id, label: project.title,
+      detail: hasSeriesOptions ? "Project" : undefined,
+    })),
+  ], [projects, series, hasSeriesOptions]);
+  const destinationById = new Map(destinations.map(option => [option.id, option]));
+  const pickedSeriesIds = new Set(seriesRows.map(row => row.seriesId));
+  function optionsForDestination(seriesId?: string) {
+    return destinations.map(option => option.kind === "series" && option.targetId !== seriesId && pickedSeriesIds.has(option.targetId)
+      ? { ...option, disabled: true, detail: "Already added" } : option);
+  }
+  const projectOptions = optionsForDestination();
+  const allRows = [...allocations, ...seriesRows];
+  const assignedRows = [...allocations.filter(row => row.projectId), ...seriesRows.filter(row => row.seriesId)];
   const totalCents = Math.round(Number(donation.amount) * 100);
-  const allocatedCents = allocations.reduce(
+  const allocatedCents = assignedRows.reduce(
     (sum, row) => sum + Math.round(Number(row.amount || 0) * 100),
     0
   );
   const remainingCents = totalCents - allocatedCents;
-  const wrongSign = allocations.some((row) => {
+  const wrongSign = allRows.some((row) => {
     const rowCents = Math.round(Number(row.amount || 0) * 100);
     return rowCents !== 0 && Math.sign(rowCents) !== Math.sign(totalCents);
   });
@@ -1106,8 +1179,18 @@ function DonationReviewPanel({
       Number(row.amount) !== 0 &&
       Math.sign(Number(row.amount)) === Math.sign(totalCents)
   );
+  const seriesDrafts = seriesRows.filter(row => row.seriesId && row.amount && row.netAmount !== "");
+  const savedRefund = (row: DonationSeriesDraft) => Boolean(row.refundOfId && donation.seriesAllocations?.some(item => item.key === row.key));
+  const validSeries = seriesDrafts.length === seriesRows.length && seriesDrafts.every(row => {
+    const gross = toCents(row.amount);
+    const net = toCents(row.netAmount);
+    if (gross > 0) return net >= 0 && net <= gross;
+    return gross < 0 && net >= gross && net <= 0 && (savedRefund(row) || seriesRefundPreview(row, refundSources) !== null);
+  });
   const allocationValid =
-    validRows.length > 0 &&
+    validRows.length + seriesDrafts.length > 0 &&
+    validSeries &&
+    (!matched?.conflict || conflictReviewed) &&
     validRows.length ===
       allocations.filter((row) => row.amount !== "").length &&
     !wrongSign &&
@@ -1124,6 +1207,7 @@ function DonationReviewPanel({
 
   function changeProject(index: number, projectId: string) {
     const project = projectById.get(projectId);
+    if (projectId) setConflictReviewed(true);
     setAllocations((current) =>
       current.map((row, rowIndex) =>
         rowIndex === index
@@ -1175,19 +1259,55 @@ function DonationReviewPanel({
     });
   }
 
-  function addProject() {
+  function addDestination() {
+    const key = `manual-${crypto.randomUUID()}`;
+    focusAfterEdit.current = `destination-${key}`;
     setAllocations((current) => [
       ...current,
       {
-        key: `manual-${crypto.randomUUID()}`,
+        key,
         projectId: "",
         projectTitle: "",
-        amount: remainingDonationAllocationAmount(donation.amount, current),
+        amount: remainingDonationAllocationAmount(donation.amount, [...current, ...seriesRows]),
         mouPaymentId: null,
         sharedMouGroupId: null,
         evidence: [],
       },
     ]);
+  }
+
+  function useMatchedSeries() {
+    if (!matched || pickedSeriesIds.has(matched.id)) return;
+    const key = `series-${crypto.randomUUID()}`;
+    focusAfterEdit.current = `net-series-${key}`;
+    setConflictReviewed(true);
+    setAllocations([]);
+    const amount = remainingDonationAllocationAmount(donation.amount, seriesRows);
+    setSeriesRows(rows => [...rows, {
+      key, seriesId: matched.id, seriesTitle: matched.name, amount, netAmount: amount,
+    }]);
+  }
+
+  function chooseSeries(row: DonationAllocationDraft, option: FundingDestination) {
+    focusAfterEdit.current = totalCents < 0 ? `original-${row.key}` : `net-series-${row.key}`;
+    setConflictReviewed(true);
+    setAllocations(current => current.filter(item => item.key !== row.key).map(item =>
+      row.sharedMouGroupId && item.sharedMouGroupId === row.sharedMouGroupId
+        ? { ...item, mouPaymentId: null, sharedMouGroupId: null, evidence: [] }
+        : item));
+    setSeriesRows(current => [...current, {
+      key: row.key, seriesId: option.targetId, seriesTitle: option.label, amount: row.amount, netAmount: row.amount,
+    }]);
+  }
+
+  function chooseProject(row: DonationSeriesDraft, projectId: string) {
+    focusAfterEdit.current = `allocation-${row.key}`;
+    setConflictReviewed(true);
+    setSeriesRows(current => current.filter(item => item.key !== row.key));
+    setAllocations(current => [...current, applyUniqueExactMouMatch({
+      key: row.key, projectId, projectTitle: projectById.get(projectId)?.title ?? "Project",
+      amount: row.amount, mouPaymentId: null, sharedMouGroupId: null, evidence: [],
+    }, donation.currency, mouPayments)]);
   }
 
   function confirmAllocation() {
@@ -1207,6 +1327,15 @@ function DonationReviewPanel({
               : null,
             note: row.evidence.join(" ") || null,
           })),
+          seriesAllocations: seriesDrafts.length || donation.seriesAllocations?.length ? seriesDrafts.map(row => {
+            const refund = toCents(row.amount) < 0 && !savedRefund(row) ? seriesRefundPreview(row, refundSources) : null;
+            return {
+              seriesId: row.seriesId, grossCents: toCents(row.amount), netCents: toCents(row.netAmount),
+              refundOfId: row.refundOfId, rememberCampaign: seriesDrafts.length === 1 && !validRows.length ? row.rememberCampaign : false,
+              refundPreview: refund?.draws, refundShortfallCents: refund?.shortfallCents,
+            };
+          }) : undefined,
+          reviewedVersion: donation.reviewedVersion,
           reason: reason.trim() || null,
         });
         if (result.error) {
@@ -1216,7 +1345,9 @@ function DonationReviewPanel({
         const marksMouReceived = validRows.some((row) => row.mouPaymentId);
         const marksInvoiceReceived = validRows.some((row) => row.invoiceId);
         toast.success(
-          marksInvoiceReceived
+          seriesDrafts.length
+            ? remainingCents !== 0 ? "Funding posted. The remainder stays unallocated." : "Funding posted to the selected destinations."
+            : marksInvoiceReceived
             ? "Funding posted and invoice payments recorded."
             : marksMouReceived
               ? "Project funding posted and the matching expected payment marked received."
@@ -1238,7 +1369,7 @@ function DonationReviewPanel({
     if (
       currentPosted &&
       !(await confirmDialog(
-        "Remove the current project allocations and keep this donation unallocated?"
+        "Remove the current allocations and keep this donation unallocated?"
       ))
     ) {
       return;
@@ -1248,6 +1379,7 @@ function DonationReviewPanel({
       try {
         const result = await setDonationUnallocated({
           donationId: donation.id,
+          reviewedVersion: donation.reviewedVersion,
           reason: reason.trim() || null,
         });
         if (result.error) {
@@ -1334,13 +1466,20 @@ function DonationReviewPanel({
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                 <div>
-                  <h3 className="text-sm font-semibold">Saved project links</h3>
+                  <h3 className="text-sm font-semibold">{donation.seriesAllocations?.length ? "Saved funding destinations" : "Saved project links"}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">
                     This funding is already posted. No confirmation is needed.
                   </p>
                 </div>
               </div>
               <ul className="divide-y">
+                {donation.seriesAllocations?.map(row => <li key={row.key} className="space-y-1 py-3">
+                  <div className="flex items-start justify-between gap-3 text-sm">
+                    <Link className="min-w-0 font-medium text-pretty hover:underline" href={`/book-series/${row.seriesId}`}>{row.seriesTitle}</Link>
+                    <span className="shrink-0 tabular-nums">{money(row.amount, donation.currency)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{row.refundOfId ? "Series refund" : "Series fund"} · {money(row.netAmount, donation.currency)} net</p>
+                </li>)}
                 {donation.allocations.map((row) => (
                   <li key={row.key} className="space-y-1 py-3">
                     <div className="flex items-start justify-between gap-3 text-sm">
@@ -1407,20 +1546,22 @@ function DonationReviewPanel({
                 <h3 className="text-sm font-semibold">
                   {currentPosted
                     ? "Edit saved allocations"
-                    : "Suggested project links"}
+                    : hasSeriesOptions ? "Review funding destinations" : "Suggested project links"}
                 </h3>
                 {!currentPosted ? (
                   <ConfidenceBadge
-                    confidence={donation.suggestion.confidence}
+                    confidence={matchConfidence(donation)}
                   />
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
                 {currentPosted
                   ? "Changes are saved only after you confirm. Add a reason below."
-                  : donation.suggestion.summary}
+                  : preferSeries ? "Check the suggested series and the amount after deductions."
+                    : hasSeriesOptions && donation.suggestion.confidence === "none" ? "Choose a project or series fund."
+                      : donation.suggestion.summary}
               </p>
-              {!currentPosted && donation.suggestion.evidence.length > 0 ? (
+              {!currentPosted && !preferSeries && donation.suggestion.evidence.length > 0 ? (
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   {donation.suggestion.evidence.map((item) => (
                     <li key={item} className="flex gap-2">
@@ -1430,6 +1571,20 @@ function DonationReviewPanel({
                   ))}
                 </ul>
               ) : null}
+              {matched ? <div className="grid gap-2 rounded-lg border p-3 text-sm">
+                {matched.source === "campaign"
+                  ? <p>Matched campaign <strong>{matched.evidence}</strong> suggests <strong>{matched.name}</strong>.</p>
+                  : <p>The donation note names <strong>{matched.name}</strong>.</p>}
+                {matched.conflict && !conflictReviewed ? <>
+                  <p className="text-muted-foreground">Another destination also matches. Check the donor’s instructions before choosing.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setConflictReviewed(true)}>Review project match</Button>
+                    <Button size="sm" variant="outline" onClick={useMatchedSeries}>Use series fund</Button>
+                  </div>
+                </> : matched.source === "note" && !conflictReviewed && !pickedSeriesIds.has(matched.id)
+                  ? <Button className="w-fit" size="sm" variant="outline" onClick={useMatchedSeries}>Use series fund</Button>
+                  : null}
+              </div> : null}
             </section>
 
             <section className="space-y-3 border-t pt-4">
@@ -1442,7 +1597,7 @@ function DonationReviewPanel({
               {allocations.map((row, index) => {
                 const availableAmount = remainingDonationAllocationAmount(
                   donation.amount,
-                  allocations,
+                  allRows,
                   row.key
                 );
                 const canUseRemaining =
@@ -1459,22 +1614,19 @@ function DonationReviewPanel({
                     className="space-y-2 rounded-lg bg-muted/35 p-3"
                   >
                     <div className="flex items-center gap-2">
-                      <select
-                        value={row.projectId}
-                        onChange={(event) =>
-                          changeProject(index, event.target.value)
-                        }
-                        disabled={pending || Boolean(row.invoiceId)}
-                        aria-label={`Project for allocation ${index + 1}`}
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                      >
-                        <option value="">Choose project</option>
-                        {projects.map((project) => (
-                          <option key={project.id} value={project.id}>
-                            {project.title}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="min-w-0 flex-1">
+                        <SearchablePicker<FundingDestination> id={`destination-${row.key}`} label={`Destination for allocation ${index + 1}`} options={projectOptions}
+                          value={row.projectId ? destinationById.get(`project:${row.projectId}`) ?? {
+                            id: `project:${row.projectId}`, kind: "project", targetId: row.projectId, label: row.projectTitle,
+                          } : null}
+                          placeholder={hasSeriesOptions ? "Search projects or series…" : "Search projects…"}
+                          empty={hasSeriesOptions ? "No matching projects or series." : "No matching projects."}
+                          disabled={pending || Boolean(row.invoiceId)}
+                          onChange={option => {
+                            if (option?.kind === "series") chooseSeries(row, option);
+                            else if ((option?.targetId ?? "") !== row.projectId) changeProject(index, option?.targetId ?? "");
+                          }} />
+                      </div>
                       <Button
                         type="button"
                         variant="ghost"
@@ -1616,16 +1768,24 @@ function DonationReviewPanel({
                   </div>
                 );
               })}
-              <Button
+              {seriesRows.map(row => <SeriesAllocationFields key={row.key} row={row} currency={donation.currency}
+                negative={totalCents < 0} destinations={optionsForDestination(row.seriesId)} sources={refundSources} pending={pending}
+                campaignLabel={matched?.source !== "campaign" && seriesRows.length === 1 && !allocations.some(item => item.projectId && item.amount) ? donation.campaignMatchLabel : null}
+                locked={savedRefund(row)}
+                available={remainingDonationAllocationAmount(donation.amount, allRows, row.key)}
+                onChange={next => setSeriesRows(rows => rows.map(item => item.key === next.key ? next : item))}
+                onChooseProject={projectId => chooseProject(row, projectId)}
+                onRemove={() => setSeriesRows(rows => rows.filter(item => item.key !== row.key))} />)}
+              {!allocations.some(row => !row.projectId) && !seriesRows.some(row => !row.seriesId) ? <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={addProject}
+                onClick={addDestination}
                 disabled={pending}
               >
                 <Plus className="size-4" />
-                Add project
-              </Button>
+                {hasSeriesOptions ? "Add destination" : "Add project"}
+              </Button> : null}
             </section>
 
             <section className="space-y-2 border-t pt-4 text-sm">
@@ -1650,7 +1810,7 @@ function DonationReviewPanel({
               </div>
               {wrongSign ? (
                 <p className="text-xs text-destructive">
-                  Use negative project amounts for a refund or reversal.
+                  Use negative amounts for a refund or reversal.
                 </p>
               ) : overallocated ? (
                 <p className="text-xs text-destructive">
@@ -1680,6 +1840,7 @@ function DonationReviewPanel({
                   disabled={pending}
                   onClick={() => {
                     setAllocations(donation.allocations);
+                    setSeriesRows(donation.seriesAllocations ?? []);
                     setReason("");
                     setEditing(false);
                   }}
@@ -1704,7 +1865,7 @@ function DonationReviewPanel({
                 type="button"
                 variant="outline"
                 disabled={
-                  pending || (currentPosted && reason.trim().length < 3)
+                  pending || seriesRows.some(savedRefund) || (currentPosted && reason.trim().length < 3)
                 }
                 onClick={keepUnallocated}
               >

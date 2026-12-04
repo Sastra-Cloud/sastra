@@ -42,6 +42,11 @@ export async function setWorkspaceModule(input: { module: WorkspaceModule; enabl
 const nullableText = (max: number) =>
   z.string().trim().max(max).optional();
 
+const shippingRate = z.number({ error: "Enter an amount." })
+  .min(0, "Enter zero or a positive amount.")
+  .max(1_000_000, "Enter an amount of 1,000,000 or less.")
+  .multipleOf(0.01, "Use up to two decimal places.");
+
 const workspaceSchema = z.object({
   accentColor: z
     .string()
@@ -107,6 +112,8 @@ const workspaceSchema = z.object({
   rateCoverDesign: z.number().min(0).max(100000).optional(),
   rateTypesetting: z.number().min(0).max(100000).optional(),
   rateProjectManagement: z.number().min(0).max(100000).optional(),
+  rateShippingPerCbm: shippingRate.optional(),
+  shippingHandlingFee: shippingRate.optional(),
   ratePrintShip: z.number().min(0).max(1000000).optional(),
   rateAudiobook: z.number().min(0).max(100000).optional(),
   rateVideoSeries: z.number().min(0).max(100000).optional(),
@@ -131,6 +138,7 @@ function revalidateWorkspaceSurfaces() {
     "/settings/workspace",
     "/settings/team",
     "/projects/new",
+    "/projects/new/proposal-budget",
     "/dashboard",
   ]) {
     revalidatePath(path);
@@ -214,6 +222,8 @@ export async function updateWorkspaceSettings(
     "rateTypesetting",
     "rateProjectManagement",
     "ratePrintShip",
+    "rateShippingPerCbm",
+    "shippingHandlingFee",
     "rateAudiobook",
     "rateVideoSeries",
     "projectsConcurrent",

@@ -1592,16 +1592,8 @@ const TOOLS: ToolDef[] = [
       if (args.startDate) fd.set("startDate", String(args.startDate));
       if (args.dueDate) fd.set("dueDate", String(args.dueDate));
       if (args.chapters) fd.set("chapters", String(args.chapters));
-      try {
-        const res = await createProject({}, fd);
-        if (res?.error) throw new Error(res.error);
-      } catch (err) {
-        // createProject redirects on success — treat NEXT_REDIRECT as done.
-        const digest = (err as { digest?: string })?.digest;
-        if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) {
-          throw err;
-        }
-      }
+      const result = await createProject({}, fd);
+      if (result.error) throw new Error(result.error);
       return `Created project “${args.title}”.`;
     },
   },

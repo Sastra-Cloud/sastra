@@ -1,5 +1,7 @@
 "use server";
 
+import { generatedDocumentFilename } from "@/lib/files/document-name";
+
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
@@ -319,7 +321,7 @@ export async function sendMouProposal(
 
   // Build and persist the exact quotation file that gets sent (for history).
   const workspace = await getWorkspaceSettings();
-  const perCopy = presentation?.mode === "per_copy";
+  const perCopy = !quotationId && presentation?.mode === "per_copy";
   if (
     perCopy &&
     (!(presentation?.perCopyQuantity && presentation.perCopyQuantity > 0) ||
@@ -397,9 +399,7 @@ export async function sendMouProposal(
     };
   }
   const fileId = randomUUID();
-  const filename = `${project.slug}-partner-quotation.${
-    perCopy ? "pdf" : "xlsx"
-  }`;
+  const filename = generatedDocumentFilename(workspace, `${project.slug}-partner-quotation`, perCopy ? "pdf" : "xlsx");
   const mimeType = perCopy ? PDF_MIME : XLSX_MIME;
   const key = buildKey(fileId, filename);
   await putObject(key, buffer, mimeType);

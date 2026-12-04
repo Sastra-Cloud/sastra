@@ -27,14 +27,15 @@ export default async function PlanDraftPage({
   if (!draft) notFound();
 
   return (
-    <>
-    {!aiReady ? <AiSetupGuidance role={user.role} /> : null}
-    <PlannerWorkspace aiReady={aiReady}
-      draftId={draftId}
-      initialConversation={draft.conversation}
-      initialPlan={draft.proposedPlan ?? null}
-      initialStatus={draft.status}
-    />
-    </>
+    <div className="lg:flex lg:h-[calc(100dvh-7.5rem)] lg:flex-col lg:gap-4">
+      {!aiReady ? <AiSetupGuidance role={user.role} /> : null}
+      <PlannerWorkspace
+        aiReady={aiReady}
+        draftId={draftId}
+        initialConversation={draft.conversation}
+        initialPlan={draft.proposedPlan ?? null}
+        initialStatus={draft.status}
+      />
+    </div>
   );
 }

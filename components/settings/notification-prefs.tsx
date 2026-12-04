@@ -1,18 +1,19 @@
 "use client";
 
 import { Mail } from "lucide-react";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import {
   setEmailPreference,
   updateEmailDeliverySettings,
 } from "@/lib/notifications/actions";
 import type { EmailDeliveryMode } from "@/lib/notifications/email-policy";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
-import { cn } from "@/lib/utils";
 
 const replaceBoolean = (_current: boolean, next: boolean) => next;
 
@@ -77,12 +78,11 @@ function Toggle({
         <span className="block font-medium">{label}</span>
         <span className="block text-sm text-muted-foreground">{description}</span>
       </span>
-      <input
-        type="checkbox"
-        className="size-5 shrink-0 accent-primary"
+      <Checkbox
+        className="size-5"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
+        onCheckedChange={onChange}
       />
     </label>
   );
@@ -122,6 +122,7 @@ export function NotificationPrefs({
     });
   };
 
+  const frequencyLabel = useId();
   const updateSchedule = (next: Partial<DeliveryState>) => {
     const optimistic = updateDelivery(delivery.state, next);
     delivery.run(
@@ -146,36 +147,29 @@ export function NotificationPrefs({
         </div>
 
         <fieldset className="space-y-2" disabled={delivery.pending}>
-          <legend className="text-sm font-medium">Email frequency</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {DELIVERY_OPTIONS.map((option) => {
-              const selected = delivery.state.mode === option.mode;
-              return (
-                <label
-                  key={option.mode}
-                  className={cn(
-                    "flex min-h-24 cursor-pointer items-start gap-2.5 rounded-xl p-3 ring-1 ring-foreground/10 transition-colors hover:bg-muted/40",
-                    selected && "bg-primary/5 ring-primary/40"
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="email-delivery-mode"
-                    value={option.mode}
-                    checked={selected}
-                    onChange={() => updateSchedule({ mode: option.mode })}
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
-                  />
-                  <span>
-                    <span className="block text-sm font-medium">{option.label}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                      {option.description}
-                    </span>
+          <legend id={frequencyLabel} className="text-sm font-medium">Email frequency</legend>
+          <RadioGroup
+            aria-labelledby={frequencyLabel}
+            name="email-delivery-mode"
+            className="sm:grid-cols-3"
+            value={delivery.state.mode}
+            onValueChange={(mode) => { if (mode) updateSchedule({ mode }); }}
+          >
+            {DELIVERY_OPTIONS.map((option) => (
+              <label
+                key={option.mode}
+                className="flex min-h-24 cursor-pointer items-start gap-2.5 rounded-xl p-3 ring-1 ring-foreground/10 transition-colors hover:bg-muted/40 has-data-checked:bg-primary/5 has-data-checked:ring-primary/40"
+              >
+                <RadioGroupItem value={option.mode} className="mt-0.5" />
+                <span>
+                  <span className="block text-sm font-medium">{option.label}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                    {option.description}
                   </span>
-                </label>
-              );
-            })}
-          </div>
+                </span>
+              </label>
+            ))}
+          </RadioGroup>
           <p className="text-xs text-muted-foreground">
             Direct @mention emails are sent right away when workflow emails are on.
           </p>

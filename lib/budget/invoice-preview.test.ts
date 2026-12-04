@@ -31,7 +31,7 @@ it("serves authorized inline PDF bytes without a cross-origin redirect", async (
  const response = await file(new Request("https://sastra.example/api/files/file/download?inline=1"), { params: Promise.resolve({ id: "file" }) });
  expect(response.status).toBe(200);
  expect(response.headers.get("Content-Type")).toBe("application/pdf");
- expect(response.headers.get("Content-Disposition")).toBe("inline");
+ expect(response.headers.get("Content-Disposition")).toBe('inline; filename="invoice.pdf"');
  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
  expect(await response.text()).toBe("%PDF-test");
  expect(mocks.presign).not.toHaveBeenCalled();
@@ -41,6 +41,15 @@ it("never loads private PDF content without file authorization", async () => {
  mocks.access.mockResolvedValue(false);
  const response = await file(new Request("https://sastra.example/api/files/file/download?inline=1"), { params: Promise.resolve({ id: "file" }) });
  expect(response.status).toBe(404);
+ expect(mocks.getObject).not.toHaveBeenCalled();
+});
+
+it("names an existing generated invoice download using its saved issuer without replacing its PDF", async () => {
+ mocks.limit.mockResolvedValueOnce([{ id: "file", status: "ready", mimeType: "application/pdf", r2Key: "private/pdf", originalName: "invoice-00521.pdf" }])
+   .mockResolvedValueOnce([{ invoiceNumber: "00521", issuerSnapshot: { orgName: "Example Ministry" } }]);
+ const response = await file(new Request("https://sastra.example/api/files/file/download"), { params: Promise.resolve({ id: "file" }) });
+ expect(response.status).toBe(307);
+ expect(mocks.presign).toHaveBeenCalledWith("private/pdf", "Example-Ministry-invoice-00521.pdf");
  expect(mocks.getObject).not.toHaveBeenCalled();
 });
 it("preserves ordinary attachment downloads", async () => {

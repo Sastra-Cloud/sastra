@@ -2,11 +2,12 @@ import { getTableName } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ guard: vi.fn(), transaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({ guard: vi.fn(), transaction: vi.fn(), update: vi.fn(), refreshInvoices: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ requireRole: mocks.guard }));
-vi.mock("@/lib/db", () => ({ db: { transaction: mocks.transaction } }));
+vi.mock("@/lib/db", () => ({ db: { transaction: mocks.transaction, update: mocks.update } }));
+vi.mock("@/lib/budget/actions", () => ({ refreshPartnerInvoices: mocks.refreshInvoices }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-import { createPartner } from "./actions";
+import { createPartner, updatePartner } from "./actions";
 
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]>;
@@ -16,6 +17,10 @@ beforeEach(() => {
   tables = { partners: [], partner_contacts: [] };
   failContact = false;
   mocks.guard.mockResolvedValue({ user: { id: "manager" } });
+  mocks.refreshInvoices.mockResolvedValue({});
+  mocks.update.mockImplementation(() => ({ set: (values: Row) => ({ where: async () => {
+    Object.assign(tables.partners[0], values);
+  } }) }));
   mocks.transaction.mockImplementation(async (run) => {
     const staged = structuredClone(tables);
     const tx = {
@@ -83,4 +88,25 @@ it("requires manager permission before a directory write", async () => {
   mocks.guard.mockRejectedValue(new Error("Forbidden"));
   await expect(createPartner(input)).rejects.toThrow("Forbidden");
   expect(mocks.transaction).not.toHaveBeenCalled();
+});
+
+// A saved directory address must reach existing invoices; a PDF failure must not lose that address.
+it("refreshes invoices after saving the address and reports partial failure without undoing the directory edit", async () => {
+  tables.partners = [{ id: "partner", name: "Example Foundation", billingAddress: "Old address" }];
+  mocks.refreshInvoices.mockImplementation(async () => {
+    expect(tables.partners[0].billingAddress).toBe("New address");
+    return { invoiceRefreshError: "Partner saved. Refresh the invoice before sending." };
+  });
+  expect(await updatePartner("partner", { billingAddress: "New address" })).toEqual({
+    invoiceRefreshError: "Partner saved. Refresh the invoice before sending.",
+  });
+  expect(mocks.refreshInvoices).toHaveBeenCalledWith("partner");
+  expect(tables.partners[0].billingAddress).toBe("New address");
+});
+
+it("requires manager permission before updating a partner or its invoices", async () => {
+  mocks.guard.mockRejectedValue(new Error("Forbidden"));
+  await expect(updatePartner("partner", { billingAddress: "New address" })).rejects.toThrow("Forbidden");
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.refreshInvoices).not.toHaveBeenCalled();
 });

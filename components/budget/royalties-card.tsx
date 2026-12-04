@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 
 import { updateProjectRoyalties } from "@/lib/budget/actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -131,13 +132,11 @@ export function RoyaltiesCard({
 
         {canEdit ? (
           <div className="space-y-4">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                className="size-4"
+            <label className="flex items-center gap-2 text-sm font-medium pointer-coarse:min-h-11">
+              <Checkbox
                 checked={required}
                 disabled={pending}
-                onChange={(e) => setRequired(e.target.checked)}
+                onCheckedChange={setRequired}
               />
               Royalties payable
             </label>

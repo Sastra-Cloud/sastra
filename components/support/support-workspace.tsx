@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -18,10 +18,12 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -127,6 +129,7 @@ export function SupportWorkspace({
   const params = useSearchParams();
   const categoryParam = params.get("category"),
     ticketParam = params.get("ticket");
+  const categoryLabel = useId();
   const [category, setCategory] = usePropState<Category>(
     categoryParam === "bug" || categoryParam === "feature"
       ? categoryParam
@@ -532,10 +535,16 @@ export function SupportWorkspace({
                 disabled={!!createdTicket || !!submitting}
                 className="space-y-3"
               >
-                <legend className="mb-3 text-base font-semibold">
+                <legend id={categoryLabel} className="mb-3 text-base font-semibold">
                   What do you need?
                 </legend>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <RadioGroup
+                  aria-labelledby={categoryLabel}
+                  name="support-category"
+                  className="gap-3 sm:grid-cols-3"
+                  value={category}
+                  onValueChange={(value) => { if (value) setCategory(value); }}
+                >
                   {categories.map((option) => (
                     <label
                       key={option.value}
@@ -546,13 +555,7 @@ export function SupportWorkspace({
                           : "hover:bg-muted/40",
                       )}
                     >
-                      <input
-                        type="radio"
-                        name="support-category"
-                        className="sr-only"
-                        checked={category === option.value}
-                        onChange={() => setCategory(option.value)}
-                      />
+                      <RadioGroupItem value={option.value} variant="sr-only" />
                       <option.icon
                         aria-hidden="true"
                         className="mt-0.5 size-5 shrink-0 text-primary"
@@ -573,7 +576,7 @@ export function SupportWorkspace({
                       )}
                     </label>
                   ))}
-                </div>
+                </RadioGroup>
               </fieldset>
               <div className="space-y-2">
                 <Label htmlFor="support-subject">Subject</Label>
@@ -1024,14 +1027,12 @@ export function SupportWorkspace({
                   </form>
                   {thread.ticket.requester_id === userId && (
                     <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                      <Checkbox
                         checked={!!thread.ticket.email_muted}
                         disabled={preferencePending}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           void updateSupportEmailPreference(
-                            event.target.checked,
+                            checked,
                           )
                         }
                       />

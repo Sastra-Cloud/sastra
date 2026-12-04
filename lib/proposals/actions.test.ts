@@ -142,7 +142,7 @@ it("sends and records only the selected partner share, with its own attachment a
       to: ["audio@example.com"],
       cc: ["copy@example.com"],
       attachments: [
-        expect.objectContaining({ content: Buffer.from("partner share only") }),
+        expect.objectContaining({ content: Buffer.from("partner share only"), filename: "Example-book-partner-quotation.xlsx" }),
       ],
     }),
   );

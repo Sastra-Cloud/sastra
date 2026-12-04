@@ -108,6 +108,9 @@ it("waits three business days after a wire request and then returns the task to 
   expect(printPaymentFollowUp(payment, "2026-09-29", "America/Los_Angeles")).toEqual({ state: "waiting", date: "2026-09-30" });
   expect(selectPersonalWork([payment], "2026-09-29", "America/Los_Angeles").waiting.map(t => t.id)).toEqual(["payment"]);
   expect(selectPersonalWork([payment], "2026-09-30", "America/Los_Angeles").ordered.map(t => t.id)).toEqual(["payment"]);
+  const sent = { ...payment, printPaymentStatus: "sent" };
+  expect(selectPersonalWork([sent], "2026-09-29", "America/Los_Angeles").waiting).toEqual([sent]);
+  expect(selectPersonalWork([sent], "2026-09-30", "America/Los_Angeles").ordered).toEqual([sent]);
 });
 
 it("uses an earlier payment due date and treats an unknown send time as due", () => {

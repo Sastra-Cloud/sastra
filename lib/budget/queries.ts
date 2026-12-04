@@ -10,6 +10,7 @@ import {
   invoices,
   mouPayments,
   projectBudgetSettings,
+  projects,
   royaltyPayments,
   user,
   printQuotes,
@@ -17,14 +18,20 @@ import {
   printContacts,
 } from "@/lib/db/schema";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { isBookProjectKind } from "@/lib/projects/print-funding";
+import { getBudgetPageBasis } from "@/lib/print/queries";
+import { quoteShippingPreview, shippingForQuote } from "@/lib/print/quote-shipping";
+import { shippingRatesFromWorkspace } from "./shipping-estimate";
+import { shippingSpecsFromPrint } from "./shipping-estimate-queries";
 import { getPrintQuoteTotal } from "@/lib/print/quote-economics";
 import type { PartnerPrintCandidate } from "./print-options";
 
 /** Manager-only callers; no correspondence or printer identity crosses the public export. */
 export async function getPartnerPrintCandidates(projectId: string, printRunId?: string): Promise<PartnerPrintCandidate[]> {
-  const rows = await db.select({ quote: printQuotes, printer: printContacts.company, name: printContacts.name })
+  const rows = await db.select({ quote: printQuotes, run: printRuns, projectKind: projects.kind, printer: printContacts.company, name: printContacts.name })
     .from(printQuotes)
     .innerJoin(printRuns, eq(printRuns.id, printQuotes.runId))
+    .innerJoin(projects, eq(projects.id, printQuotes.projectId))
     .leftJoin(printContacts, eq(printContacts.id, printQuotes.contactId))
     .where(and(
       eq(printQuotes.projectId, projectId), eq(printRuns.projectId, projectId),
@@ -32,10 +39,23 @@ export async function getPartnerPrintCandidates(projectId: string, printRunId?: 
       ne(printRuns.status, "cancelled"), eq(printQuotes.kind, "quote"),
       inArray(printQuotes.reviewStatus, ["suggested", "active", "accepted", "estimated"]),
     )).orderBy(asc(printQuotes.quantityCps), desc(printQuotes.createdAt));
-  return rows.flatMap(({ quote, printer, name }) => {
+  if (rows.length === 0) return [];
+  const book = !printRunId && isBookProjectKind(rows[0].projectKind);
+  const [workspace, basis] = book ? await Promise.all([getWorkspaceSettings(), getBudgetPageBasis(projectId)]) : [null, null];
+  const rates = workspace ? shippingRatesFromWorkspace(workspace) : null;
+  return rows.flatMap(({ quote, run, printer, name }) => {
     const total = getPrintQuoteTotal(quote);
     if (!total || !quote.quantityCps || quote.quantityCps <= 0) return [];
+    const shipping = rates && basis
+      ? shippingForQuote(quote) ?? quoteShippingPreview(
+          { mode: "calculate" },
+          shippingSpecsFromPrint(run, { ...basis, languageExpansionFactor: run.languageExpansionFactor }, run, quote),
+          quote.currency,
+          rates,
+        )
+      : null;
     return [{ sourceQuoteId: quote.id, quantity: quote.quantityCps,
+      ...(shipping ? { shippingCostCents: shipping.amountCents } : {}),
       printingCostCents: Math.round(total.totalCost * 100), currency: quote.currency,
       printer: printer || name || "Printer",
       specifications: [quote.textPages ? `${quote.textPages} pages` : null, quote.textSpec, quote.coverSpec, quote.binding].filter(Boolean).join(" · "),
@@ -163,9 +183,10 @@ export async function listInvoices(
 
 /** Per-project quotation settings (created with defaults on first access). */
 export async function getOrCreateBudgetSettings(
-  projectId: string
+  projectId: string,
+  executor: Pick<typeof db, "select" | "insert"> = db,
 ): Promise<BudgetSettings> {
-  const [existing] = await db
+  const [existing] = await executor
     .select()
     .from(projectBudgetSettings)
     .where(eq(projectBudgetSettings.projectId, projectId))
@@ -173,7 +194,7 @@ export async function getOrCreateBudgetSettings(
   if (existing) return existing;
 
   const workspace = await getWorkspaceSettings();
-  await db
+  await executor
     .insert(projectBudgetSettings)
     .values({
       projectId,
@@ -191,7 +212,7 @@ export async function getOrCreateBudgetSettings(
     })
     .onConflictDoNothing({ target: projectBudgetSettings.projectId });
 
-  const [row] = await db
+  const [row] = await executor
     .select()
     .from(projectBudgetSettings)
     .where(eq(projectBudgetSettings.projectId, projectId))

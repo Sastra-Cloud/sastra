@@ -2,7 +2,7 @@
 title: "Install the app & turn on notifications"
 category: "Getting started"
 roles: [member, manager, admin]
-keywords: [download, blank window, mac download, file download, install, app, pwa, update, refresh, new version, server action, draft, add to home screen, home screen, add to dock, dock, mac, macos, sonoma, desktop, notifications, push, enable notifications, turn on notifications, android, iphone, ipad, ios, safari, chrome, edge, test notification, devices, blocked notifications, focus, badge, offline]
+keywords: [title bar, window controls overlay, drag window, download, blank window, mac download, file download, install, app, pwa, update, refresh, new version, server action, draft, add to home screen, home screen, add to dock, dock, mac, macos, sonoma, desktop, notifications, push, enable notifications, turn on notifications, android, iphone, ipad, ios, safari, chrome, edge, test notification, devices, blocked notifications, focus, badge, offline]
 order: 20
 summary: "Install Sastra, refresh after updates, turn on notifications, and fix blocked alerts."
 ---
@@ -132,3 +132,13 @@ your connection drops.
 
 See [Apple's Mac web app guide](https://support.apple.com/en-us/104996) for
 Safari's installation and notification settings.
+
+## Desktop title bar
+
+On supported desktop Chrome and Edge installations, Sastra can use the title
+bar beside the native window buttons. It shows the current page title, follows
+light or dark mode, and lets you drag the window by that area. Native close,
+minimize, and maximize buttons remain available. Your browser may offer a
+**Show title bar** toggle in the installed app menu. Existing installations may
+need to close and reopen after receiving the updated app manifest. Other
+browsers and mobile installations keep their usual window layout.

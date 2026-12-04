@@ -2,6 +2,7 @@ import fs from "node:fs";
 import ts from "@typescript/typescript6";
 import { beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 // Exercise the actual server action with isolated infrastructure dependencies.
 const source = fs.readFileSync("lib/budget/actions.ts", "utf8");
@@ -37,7 +38,7 @@ beforeEach(() => {
     getSharedPaymentReadiness: vi.fn().mockResolvedValue({ status: "invoiced" }),
     getOrCreateBudgetSettings: vi.fn().mockResolvedValue({}), getWorkspaceSettings: vi.fn().mockResolvedValue({}),
     getInvoiceIssuerSnapshot: () => ({ legalName: "Issuer", contactEmail: "issuer@example.org", paymentInstructions: "Bank transfer" }),
-    getMouInvoiceDetails: details,
+    getMouInvoiceDetails: details, generatedDocumentFilename,
     findOrCreatePartnerContact: vi.fn().mockResolvedValue({ partnerId: "partner", partnerContactId: "contact" }),
     todayIso: () => "2026-10-10", nextInvoiceNumber: nextNumber, buildInvoicePdf: pdf, randomUUID: () => "new-file",
     buildKey: () => "key", putObject: upload, logActivity: vi.fn(), reevaluateSharedMouPayments: vi.fn(), revalidatePath: vi.fn(), revalidate: vi.fn(),
@@ -131,7 +132,7 @@ it("edits the exact unsent invoice description without changing its billing snap
     recipientEmail: "original@example.org", recipientAddress: "Original address", description: "Previous wording",
     issuerSnapshot: { legalName: "Original issuer", contactEmail: "issuer@example.org", paymentInstructions: "Bank transfer" } });
   const result = await generate("payment", { regenerate: true, description: "Translation and audiobook production", editDescription: { invoiceId, fileId } });
-  expect(result).toMatchObject({ invoiceId, invoiceNumber: "00267", description: "Translation and audiobook production", file: { id: "new-file" } });
+  expect(result).toMatchObject({ invoiceId, invoiceNumber: "00267", description: "Translation and audiobook production", file: { id: "new-file", originalName: "Original-issuer-invoice-00267.pdf" } });
   expect(pdf).toHaveBeenCalledWith(expect.objectContaining({ recipientName: "Original partner", recipientEmail: "original@example.org", recipientAddress: "Original address", issuer: existing.issuerSnapshot,
     description: "Translation and audiobook production", amount: 6094.69, currency: "USD", issueDate: "2026-09-09", dueDate: null }));
   expect(update).toHaveBeenCalledWith(expect.objectContaining({ description: "Translation and audiobook production", renderedFileId: "new-file" }));

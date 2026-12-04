@@ -44,7 +44,7 @@ function MessageScrollerViewport({
       // The transcript has a definite viewport. Size containment prevents its
       // messages from re-entering ancestor intrinsic sizing on each draft edit.
       className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-strict data-autoscrolling:scrollbar-none",
+        "size-full min-h-0 min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-strict data-autoscrolling:scrollbar-none",
         className
       )}
       {...props}

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/policy";
 import { getProjectHeader } from "@/lib/projects/queries";
+import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { fileContentDisposition, generatedDocumentFilename } from "@/lib/files/document-name";
 import {
   buildAllocatedQuotationBuffer,
   buildPartnerQuotationBuffer,
@@ -64,14 +66,14 @@ export async function GET(
     );
   }
 
+  const workspace = await getWorkspaceSettings();
+  const filename = generatedDocumentFilename(workspace, `${slug}-${quotationId || audience === "partner" ? "partner-" : "internal-"}quotation`, "xlsx");
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${slug}-${
-        audience === "partner" ? "partner-" : "internal-"
-      }quotation.xlsx"`,
+      "Content-Disposition": fileContentDisposition(filename),
       "Cache-Control": "no-store",
     },
   });

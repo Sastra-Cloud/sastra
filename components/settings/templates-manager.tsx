@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { ChevronDown, Loader2, Plus, Save, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -93,7 +94,7 @@ function TemplateRow({
           <div className="grid max-w-3xl gap-3">
             <div className="grid gap-1.5"><Label>Template name</Label><Input value={name} onChange={(event) => setName(event.target.value)} /></div>
             <div className="grid gap-1.5"><Label>Description</Label><Input value={description} onChange={(event) => setDescription(event.target.value)} /></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />Available when creating projects</label>
+            <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11"><Checkbox checked={active} onCheckedChange={setActive} />Available when creating projects</label>
           </div>
           <div className="flex flex-wrap gap-2 @[36rem]/template:justify-end">
             {template.key ? (
@@ -134,7 +135,7 @@ function TemplateRow({
                       <div className="grid gap-1"><Label>Task</Label><Input value={task.name} onChange={(event) => updateTask(phaseIndex, taskIndex, { name: event.target.value })} /></div>
                       <div className="grid gap-1"><Label>Role</Label><select className={selectClass} value={task.roleId ?? ""} onChange={(event) => updateTask(phaseIndex, taskIndex, { roleId: event.target.value || null })}><option value="">No default</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}</select></div>
                       <div className="grid gap-1"><Label>Offset</Label><Input type="number" value={task.offsetDays ?? ""} onChange={(event) => updateTask(phaseIndex, taskIndex, { offsetDays: event.target.value ? Number(event.target.value) : null })} /></div>
-                      <label className="flex min-h-9 items-center gap-2 text-xs"><input type="checkbox" checked={task.isPerUnit} onChange={(event) => updateTask(phaseIndex, taskIndex, { isPerUnit: event.target.checked })} />Per unit</label>
+                      <label className="flex min-h-9 items-center gap-2 text-xs pointer-coarse:min-h-11"><Checkbox checked={task.isPerUnit} onCheckedChange={(checked) => updateTask(phaseIndex, taskIndex, { isPerUnit: checked })} />Per unit</label>
                       <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${task.name}`} onClick={() => updatePhase(phaseIndex, { tasks: phase.tasks.filter((_, i) => i !== taskIndex) })}><Trash2 className="size-4" /></Button>
                     </div>
                   ))}

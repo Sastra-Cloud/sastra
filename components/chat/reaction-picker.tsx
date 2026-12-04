@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { DEFAULT_REACTIONS } from "@/lib/chat/reaction-suggestions";
 
 /** Keep the full native emoji dataset and picker out of the initial chat bundle. */
@@ -49,8 +50,8 @@ export default function ReactionPicker({ onSelect, frequentEmojis = DEFAULT_REAC
     : <div className="conversation-emoji-picker relative flex min-h-0 min-w-0 flex-col overflow-hidden">
       <div className="shrink-0 pb-2" role="group" aria-label="Frequent reactions">
         <p className="px-1 pb-1 text-xs text-muted-foreground">Frequently used</p>
-        <div className="grid grid-cols-6">{frequentEmojis.slice(0, 6).map(emoji => <button key={emoji} type="button" aria-label={`React ${emoji}`} aria-pressed={selectedEmojis.includes(emoji)} onClick={() => onSelect(emoji)}
-          className="flex h-11 min-w-11 items-center justify-center rounded-xl text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring active:bg-muted aria-pressed:bg-primary/15 aria-pressed:ring-1 aria-pressed:ring-primary/50">{emoji}</button>)}</div>
+        <div className="grid grid-cols-6">{frequentEmojis.slice(0, 6).map(emoji => <Toggle key={emoji} variant={null} aria-label={`React ${emoji}`} pressed={selectedEmojis.includes(emoji)} onPressedChange={() => onSelect(emoji)}
+          className="flex h-11 min-w-11 items-center justify-center rounded-xl text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring active:bg-muted data-[pressed]:bg-primary/15 data-[pressed]:ring-1 data-[pressed]:ring-primary/50">{emoji}</Toggle>)}</div>
       </div>
       <div ref={host} className="min-h-0 flex-1" />
       {!ready ? <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground" role="status">Loading emoji…</p> : null}

@@ -62,6 +62,7 @@ import {
 } from "@/components/tasks/drive-picker";
 import { offerToLearnTerms } from "@/components/tasks/learn-terms";
 import { TaskTimeSection } from "@/components/tasks/task-time-section";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -875,13 +876,11 @@ function TaskDetailDialogContent({
                       <option value="urgent">Urgent</option>
                     </select>
                   </div>
-                <label className="mt-3 flex min-h-10 items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="size-4"
+                <label className="mt-3 flex min-h-10 items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm pointer-coarse:min-h-11">
+                  <Checkbox
                     checked={isMilestone}
                     disabled={!canEditTask || isApprovalTask || isSharedInvoiceTask}
-                    onChange={(e) => setIsMilestone(e.target.checked)}
+                    onCheckedChange={setIsMilestone}
                   />
                   Mark as milestone
                 </label>

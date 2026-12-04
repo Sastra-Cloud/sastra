@@ -44,8 +44,9 @@ export function ChatNavigationProvider({
   const pathname = usePathname();
   const [pending, setPending] = useState<PendingNavigation | null>(null);
   const timeoutRef = useRef<number | null>(null);
-  const pendingChannelId =
-    pending?.sourcePathname === pathname ? pending.channelId : null;
+  // A completed navigation must stay complete when Back returns to its source.
+  if (pending && pending.sourcePathname !== pathname) setPending(null);
+  const pendingChannelId = pending?.channelId ?? null;
 
   useEffect(
     () => () => {

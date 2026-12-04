@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -8,6 +7,7 @@ import { z } from "zod";
 import { requireRole, requireUser } from "@/lib/auth/guards";
 import { requireProjectCapability } from "@/lib/auth/project-access";
 import { logActivity } from "@/lib/activity/log";
+import { logger } from "@/lib/logger";
 import { recomputeProjectBlockers } from "@/lib/blockers/engine";
 import { requestCompletionMouInvoices } from "@/lib/budget/actions";
 import { db } from "@/lib/db";
@@ -32,6 +32,7 @@ import { deleteObject } from "@/lib/r2";
 import { uniqueProjectSlug } from "@/lib/slug";
 import { createProjectSchema, createProjectInTransaction } from "./create";
 import { lectioConnections } from "@/lib/db/schema";
+import { bookSeriesBooks } from "@/lib/db/schema/book-series";
 import { moduleEnabled } from "@/lib/workspace/modules";
 import { parseProfile } from "@/lib/lectio/protocol/profile";
 import { queueLectioProject } from "@/lib/lectio/create-project";
@@ -53,7 +54,7 @@ import {
   type ProjectOpenStatus,
 } from "./status";
 
-export type ProjectFormState = { error?: string; ok?: boolean };
+export type ProjectFormState = { error?: string; ok?: boolean; createdHref?: string };
 
 export async function createProject(
   _prev: ProjectFormState,
@@ -115,8 +116,11 @@ export async function createProject(
   });
 
   revalidatePath("/projects");
-  if (connectedId && existingLectioProjectId) redirect(`/projects/${slug}/translation?${new URLSearchParams({ lectioConnectionId: connectedId, lectioProjectId: existingLectioProjectId })}`);
-  redirect(`/projects/${slug}?created=1`);
+  if (connectedId && existingLectioProjectId) {
+    const query = new URLSearchParams({ lectioConnectionId: connectedId, lectioProjectId: existingLectioProjectId });
+    return { createdHref: `/projects/${slug}/translation?${query}` };
+  }
+  return { createdHref: `/projects/${slug}?created=1` };
 }
 
 const updateSchema = z.object({
@@ -541,6 +545,55 @@ export async function completeProject(
   return { invoiceTasks };
 }
 
+export async function reopenProject(
+  projectId: string
+): Promise<{ error?: string; warning?: string }> {
+  if (!z.uuid().safeParse(projectId).success) {
+    return { error: "Open the project again and try reopening it." };
+  }
+  const { user } = await requireProjectCapability(projectId);
+  const [project] = await db
+    .update(projects)
+    .set({ status: "active", updatedAt: new Date() })
+    .where(and(eq(projects.id, projectId), eq(projects.status, "completed")))
+    .returning({ id: projects.id, slug: projects.slug, title: projects.title });
+  if (!project) {
+    return { error: "Only completed projects can be reopened. Refresh to see the current status." };
+  }
+
+  const updates = await Promise.allSettled([
+    logActivity({
+      actorId: user.id,
+      projectId: project.id,
+      entityType: "project",
+      entityId: project.id,
+      action: "status",
+      summary: `Reopened “${project.title}”`,
+    }),
+    reevaluateSharedMouPayments({ projectId: project.id, actorId: user.id }),
+    recomputeProjectBlockers(project.id),
+  ]);
+
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+  revalidatePath("/overview");
+  revalidatePath("/schedule");
+  revalidatePath("/tasks");
+  revalidatePath("/workload", "layout");
+  revalidatePath("/agreements");
+  revalidatePath("/agreements/[id]", "page");
+  revalidatePath(`/projects/${project.slug}`, "layout");
+
+  for (const update of updates) {
+    if (update.status === "rejected") {
+      logger.error("Project reopened but a follow-up update failed", update.reason, { projectId });
+    }
+  }
+  return updates.some((update) => update.status === "rejected")
+    ? { warning: "Project reopened. Refresh to check the latest project details." }
+    : {};
+}
+
 const deleteSchema = z.object({
   id: z.string().uuid(),
   confirmTitle: z.string().trim().min(1, "Type the project title to confirm."),
@@ -592,6 +645,11 @@ export async function deleteProject(
   }).from(projects).where(eq(projects.id, project.id)).limit(1);
   if (sponsorshipHistory?.exists) {
     return { error: "This book has sponsorship history. Keep the project to preserve its invoices and funding records." };
+  }
+  const [seriesHistory] = await db.select({ id: bookSeriesBooks.id }).from(bookSeriesBooks)
+    .where(eq(bookSeriesBooks.projectId, project.id)).limit(1);
+  if (seriesHistory) {
+    return { error: "This book has series history. Keep the project to preserve the series records." };
   }
 
   if (parsed.data.confirmTitle !== project.title) {

@@ -55,7 +55,7 @@ export function PresenceMenu({
           <button
             type="button"
             aria-label="Open account menu"
-            className="group flex max-w-72 items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-muted"
+            className="group flex max-w-72 items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-open:bg-muted"
           />
         }
       >
@@ -66,7 +66,7 @@ export function PresenceMenu({
         <Badge className={cn(ROLE_BADGE[role] ?? ROLE_BADGE.member)}>
           {roleLabel(role)}
         </Badge>
-        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-data-popup-open:rotate-180" />
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-data-open:rotate-180" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>

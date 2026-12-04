@@ -963,15 +963,13 @@ function ProjectEditor({
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label>Format rights granted by this agreement</Label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={p.rightsGrantedByAgreement}
-              onChange={(e) =>
+              onCheckedChange={(checked) =>
                 set({
-                  rightsGrantedByAgreement: e.target.checked,
-                  ...(e.target.checked
+                  rightsGrantedByAgreement: checked,
+                  ...(checked
                     ? {}
                     : {
                         formats: {
@@ -990,15 +988,13 @@ function ProjectEditor({
             {(["print", "ebook", "audio", "video"] as const).map((f) => (
               <label
                 key={f}
-                className="flex items-center gap-1.5 text-sm capitalize"
+                className="flex items-center gap-1.5 text-sm capitalize pointer-coarse:min-h-11"
               >
-                <input
-                  type="checkbox"
-                  className="size-4"
+                <Checkbox
                   checked={p.formats[f]}
                   disabled={!p.rightsGrantedByAgreement}
-                  onChange={(e) =>
-                    set({ formats: { ...p.formats, [f]: e.target.checked } })
+                  onCheckedChange={(checked) =>
+                    set({ formats: { ...p.formats, [f]: checked } })
                   }
                 />
                 {f}
@@ -1009,12 +1005,10 @@ function ProjectEditor({
             Select only formats this document currently permits. Future optional
             commercial rights do not cancel a present non-commercial grant.
           </p>
-          <label className="mt-1 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="mt-1 flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={!!p.nonCommercialOnly}
-              onChange={(e) => set({ nonCommercialOnly: e.target.checked })}
+              onCheckedChange={(checked) => set({ nonCommercialOnly: checked })}
             />
             Free / non-commercial only (may not be sold)
           </label>
@@ -1051,12 +1045,10 @@ function ProjectEditor({
           />
         </div>
         <div className="flex items-center gap-2 sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={p.autoRenews}
-              onChange={(e) => set({ autoRenews: e.target.checked })}
+              onCheckedChange={(checked) => set({ autoRenews: checked })}
             />
             License auto-renews at end of term
           </label>
@@ -1681,12 +1673,11 @@ function ReviewForm({
       {grantSiblings.length > 0 ? (
         <Card className={attachMode ? "border-info/40 bg-info/5" : "border-info/30"}>
           <CardContent className="space-y-3 py-4">
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4"
+            <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+              <Checkbox
+                className="mt-0.5"
                 checked={attachMode}
-                onChange={(e) => setAttachMode(e.target.checked)}
+                onCheckedChange={setAttachMode}
               />
               <span>
                 <span className="font-medium">
@@ -1723,18 +1714,16 @@ function ReviewForm({
                   return (
                     <label
                       key={sibling.id}
-                      className="flex items-center justify-between gap-3 rounded-md border bg-background/60 px-3 py-1.5 text-sm"
+                      className="flex items-center justify-between gap-3 rounded-md border bg-background/60 px-3 py-1.5 text-sm pointer-coarse:min-h-11"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <input
-                          type="checkbox"
-                          className="size-4"
+                        <Checkbox
                           checked={checked}
-                          onChange={(e) => {
+                          onCheckedChange={(checked) => {
                             const base =
                               attachIds ?? grantSiblings.map((x) => x.id);
                             setAttachIds(
-                              e.target.checked
+                              checked
                                 ? [...new Set([...base, sibling.id])]
                                 : base.filter((id) => id !== sibling.id)
                             );
@@ -1828,14 +1817,13 @@ function ReviewForm({
             <Card key={i} className={selected[i] ? "" : "opacity-60"}>
               <CardContent className="space-y-4 py-4">
                 <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-2.5 size-4"
+                  <Checkbox
+                    className="mt-2.5 pointer-coarse:after:-inset-4"
                     checked={selected[i]}
                     aria-label={`Include ${p.title}`}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setSelected((s) =>
-                        s.map((v, j) => (j === i ? e.target.checked : v))
+                        s.map((v, j) => (j === i ? checked : v))
                       )
                     }
                   />
@@ -2331,12 +2319,10 @@ function UpdateReviewForm({
       <Card>
         <CardContent className="space-y-2 py-4">
           <p className="text-sm font-medium">Apply to {target.title}</p>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={applyRights}
-              onChange={(e) => setApplyRights(e.target.checked)}
+              onCheckedChange={setApplyRights}
             />
             Update rights (MOU / license, holder, formats — never downgrades)
           </label>
@@ -2358,21 +2344,17 @@ function UpdateReviewForm({
               </select>
             </div>
           ) : null}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={applyDescription}
-              onChange={(e) => setApplyDescription(e.target.checked)}
+              onCheckedChange={setApplyDescription}
             />
             Update the project description from this document
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={applyDates}
-              onChange={(e) => setApplyDates(e.target.checked)}
+              onCheckedChange={setApplyDates}
             />
             Update the project&apos;s start / due dates
           </label>

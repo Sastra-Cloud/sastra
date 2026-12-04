@@ -22,6 +22,7 @@ export function StepList({
   guide,
   onAction,
   footer,
+  initialDismissed,
   className,
   collapsedClassName,
 }: {
@@ -35,14 +36,16 @@ export function StepList({
   onAction?: (actionId: string) => void;
   /** Quiet extras under the list (help link, "Walk me through this"). */
   footer?: React.ReactNode;
+  initialDismissed?: boolean;
   className?: string;
   collapsedClassName?: string;
 }) {
   const { enabled, hydrated, isDismissed, dismiss, restore } = useGuidance();
   const titleId = React.useId();
-  if (!enabled || !hydrated) return null;
+  if (!enabled || (!hydrated && initialDismissed === undefined)) return null;
 
-  if (isDismissed(guidanceKey)) {
+  const dismissed = hydrated ? isDismissed(guidanceKey) : initialDismissed;
+  if (dismissed) {
     return (
       <div className={cn("flex justify-end", collapsedClassName ?? className)}>
         <Button
@@ -50,6 +53,7 @@ export function StepList({
           variant="ghost"
           size="sm"
           className="min-h-11 text-muted-foreground"
+          disabled={!hydrated}
           onClick={() => restore(guidanceKey)}
         >
           <ListChecks className="size-4" />
@@ -90,6 +94,7 @@ export function StepList({
           variant="ghost"
           size="sm"
           className="ml-auto min-h-11 text-muted-foreground sm:min-h-8"
+          disabled={!hydrated}
           onClick={() => dismiss(guidanceKey)}
         >
           Hide steps

@@ -8,7 +8,7 @@ import type {
 /** Amount available to a new row, or to replace one row without changing others. */
 export function remainingDonationAllocationAmount(
   amount: string,
-  allocations: DonationAllocationDraft[],
+  allocations: { key: string; amount: string }[],
   replacingKey?: string
 ): string {
   const totalCents = Math.round(Number(amount) * 100);

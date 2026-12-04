@@ -136,7 +136,7 @@ export function MemoryManager({ state }: { state: MemoryState }) {
                         value && setCategory(value as MemoryFact["category"])
                       }
                     >
-                      <SelectTrigger className="w-full sm:w-48">
+                      <SelectTrigger aria-label="Memory category" className="w-full sm:w-48">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

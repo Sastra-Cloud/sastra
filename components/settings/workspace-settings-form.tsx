@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -150,6 +151,8 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
             rateTypesetting: number("rateTypesetting"),
             rateProjectManagement: number("rateProjectManagement"),
             ratePrintShip: number("ratePrintShip"),
+            rateShippingPerCbm: form.get("rateShippingPerCbm") === "" ? NaN : number("rateShippingPerCbm"),
+            shippingHandlingFee: form.get("shippingHandlingFee") === "" ? NaN : number("shippingHandlingFee"),
             rateAudiobook: number("rateAudiobook"),
             rateVideoSeries: number("rateVideoSeries"),
             capacityGroups,
@@ -195,8 +198,8 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
             <Label>Work days</Label>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((day, index) => (
-                <label key={day} className="flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm">
-                  <input type="checkbox" name="workDays" value={index} defaultChecked={settings.workDays.includes(index)} />{day}
+                <label key={day} className="flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm pointer-coarse:min-h-11">
+                  <Checkbox name="workDays" submitOnEnter={false} value={String(index)} defaultChecked={settings.workDays.includes(index)} />{day}
                 </label>
               ))}
             </div>
@@ -267,6 +270,18 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
               New project and reprint budgets snapshot this rate. Existing budgets stay unchanged until enabled.
             </p>
           </div>
+          <div id="shipping-defaults" className="grid scroll-mt-24 gap-3 border-y py-4 sm:col-span-2 @[48rem]/ws-card:col-span-3">
+            <div>
+              <h3 className="text-sm font-semibold">Shipping and handling estimates</h3>
+              <p className="text-xs text-muted-foreground">
+                Use the workspace currency. Office handling covers costs like truck rental and applies once per shipment.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Shipping rate per cubic meter" name="rateShippingPerCbm" type="number" defaultValue={settings.rateShippingPerCbm} />
+              <Field label="Default office handling fee" name="shippingHandlingFee" type="number" defaultValue={settings.shippingHandlingFee} />
+            </div>
+          </div>
           {[
             ["Translation rate", "rateTranslation", settings.rateTranslation],
             ["Proofreading rate", "rateProofreading", settings.rateProofreading],
@@ -335,8 +350,8 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
           <Field label="Registration number" name="registrationNumber" defaultValue={settings.registrationNumber} />
           <Field label="Tax ID" name="taxId" defaultValue={settings.taxId} />
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="invoiceLogo">Invoice logo (optional)</Label>
-            {invoiceLogo && <a className="text-sm text-primary underline" href={`/api/files/${invoiceLogo}/download?inline=1`} target="_blank" rel="noreferrer">Preview invoice logo</a>}
+            <Label htmlFor="invoiceLogo">Document logo (optional)</Label>
+            {invoiceLogo && <a className="text-sm text-primary underline" href={`/api/files/${invoiceLogo}/download?inline=1`} target="_blank" rel="noreferrer">Preview document logo</a>}
             <Input id="invoiceLogo" type="file" accept="image/png,image/jpeg" disabled={pending || uploadingLogo} onChange={async (event) => {
               const file = event.target.files?.[0];
               if (!file) return;
@@ -344,7 +359,7 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
               try { const id = await uploadFile(file); if (id) setInvoiceLogo(id); }
               finally { setUploadingLogo(false); }
             }} />
-            <p className="text-xs text-muted-foreground">{uploadingLogo ? "Uploading invoice logo…" : "Save workspace settings to apply this logo to new invoices. Workspace branding is unchanged."}</p>
+            <p className="text-xs text-muted-foreground">{uploadingLogo ? "Uploading document logo…" : "New invoices and Excel quotations use this logo. Leave it blank to use the workspace logo."}</p>
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="invoicePaymentTitle">Payment request heading</Label>

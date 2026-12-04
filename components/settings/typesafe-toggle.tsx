@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Zap } from "lucide-react";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { updateTypesafeEnabled } from "@/lib/ai/usage-actions";
 
@@ -58,13 +59,11 @@ export function TypesafeToggle({
             costs. Turn it off to go back to the standard behavior.
           </p>
           {configured ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4"
+            <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+              <Checkbox
                 checked={enabled}
                 disabled={pending}
-                onChange={toggle}
+                onCheckedChange={toggle}
               />
               Use fast AI pre-checks
             </label>

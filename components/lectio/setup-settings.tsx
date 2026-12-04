@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { listLectioSetup, saveLectioSetup } from "@/lib/lectio/actions";
@@ -47,8 +48,8 @@ export function SetupSettings({ connectionId, onSaved }: { connectionId: string;
       {workflow && templateId ? workflow.steps.map(s => <div className="grid gap-2 sm:grid-cols-2 sm:items-center" key={s.key}><Label htmlFor={`default-${s.key}`}>{s.name}</Label><select id={`default-${s.key}`} className={selectClass} value={mapping[s.key] || ""} onChange={e => setMapping(m => ({ ...m, [s.key]: e.target.value }))}><option value="">Choose a phase</option><option value="ignore">Keep only in Lectio</option>{stages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>) : null}
       <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor={`kind-${connectionId}`}>Projects created from Lectio</Label><select id={`kind-${connectionId}`} className={selectClass} value={kind} onChange={e => setKind(e.target.value as "book" | "article")}><option value="book">Book</option><option value="article">Article</option></select></div>
       <div className="space-y-2"><Label htmlFor={`handoff-${connectionId}`}>Next publishing stage</Label><select id={`handoff-${connectionId}`} className={selectClass} value={handoff} onChange={e => setHandoff(e.target.value)}><option value="">Manage manually</option>{stages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div></div>
-      <label className="flex items-start gap-3 text-sm"><input className="mt-1 size-4" type="checkbox" checked={files} onChange={e => setFiles(e.target.checked)} /><span>Deliver completed translations to the Sastra project and its next-stage tasks.</span></label>
-      <label className="flex items-start gap-3 text-sm"><input className="mt-1 size-4" type="checkbox" checked={automatic} onChange={e => setAutomatic(e.target.checked)} /><span>Use this connection by default for new eligible Sastra projects, and accept new projects from this Lectio team. Project creators can opt out.</span></label>
+      <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-1" checked={files} onCheckedChange={setFiles} /><span>Deliver completed translations to the Sastra project and its next-stage tasks.</span></label>
+      <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-1" checked={automatic} onCheckedChange={setAutomatic} /><span>Use this connection by default for new eligible Sastra projects, and accept new projects from this Lectio team. Project creators can opt out.</span></label>
       <Button disabled={pending || !templateId || !workflow || workflow.steps.some(s => !mapping[s.key])} onClick={save}>{pending ? "Saving defaults…" : "Save reviewed defaults"}</Button>
     </div> : null}
   </div>;

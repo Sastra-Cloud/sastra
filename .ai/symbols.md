@@ -16,6 +16,14 @@
 
 - dynamic, metadata
 
+## `app/(app)/book-series/[id]/page.tsx`
+
+- metadata
+
+## `app/(app)/book-series/page.tsx`
+
+- metadata
+
 ## `app/(app)/chat/[channelId]/page.tsx`
 
 - dynamic, metadata
@@ -296,6 +304,10 @@
 
 - POST, dynamic, runtime
 
+## `app/api/auth/[...all]/route.ts`
+
+- GET, POST
+
 ## `app/api/chat/[channelId]/recent/route.ts`
 
 - GET, dynamic
@@ -508,6 +520,10 @@
 
 - GET, PUT
 
+## `app/api/wiki/media/[id]/download/route.ts`
+
+- GET
+
 ## `app/api/wiki/media/[id]/image/route.ts`
 
 - GET
@@ -519,6 +535,10 @@
 ## `app/api/wiki/media/[id]/video-token/route.ts`
 
 - GET
+
+## `app/api/wiki/media/file/upload/route.ts`
+
+- POST
 
 ## `app/api/wiki/media/image/complete/route.ts`
 
@@ -648,6 +668,26 @@
 
 - RefreshAllHealthButton, RefreshHealthButton
 
+## `components/book-series/book-series-detail.tsx`
+
+- BookSeriesDetail
+
+## `components/book-series/create-series-dialog.tsx`
+
+- CreateSeriesDialog
+
+## `components/book-series/project-book-series.tsx`
+
+- ProjectBookSeries, ProjectSeriesTransfers
+
+## `components/book-series/series-book-plan.tsx`
+
+- SeriesBookPlan, SeriesPlanCosts, SeriesPlanInput
+
+## `components/book-series/series-transfer-dialog.tsx`
+
+- SeriesTransferDialog
+
 ## `components/brand.tsx`
 
 - Brand, BrandMark
@@ -655,6 +695,10 @@
 ## `components/budget/approval-decision-controls.tsx`
 
 - ApprovalDecisionControls
+
+## `components/budget/approval-override-controls.tsx`
+
+- ApprovalOverrideControls
 
 ## `components/budget/budget-approval-panel.tsx`
 
@@ -691,6 +735,10 @@
 ## `components/budget/donation-mou-link.tsx`
 
 - DonationMouLink
+
+## `components/budget/expected-payment-funding-link.tsx`
+
+- ExpectedPaymentFundingLink
 
 ## `components/budget/funding-partner-notice.tsx`
 
@@ -747,6 +795,10 @@
 ## `components/budget/royalty-payments.tsx`
 
 - RoyaltyPayments
+
+## `components/budget/shipping-estimate-editor.tsx`
+
+- ShippingEstimateEditor
 
 ## `components/chat/channel-list.tsx`
 
@@ -935,6 +987,10 @@
 ## `components/donations/donations-workspace.tsx`
 
 - DonationsWorkspace
+
+## `components/donations/series-allocation-fields.tsx`
+
+- FundingDestination, SeriesAllocationFields, seriesRefundPreview
 
 ## `components/email/email-draft-controls.tsx`
 
@@ -1316,6 +1372,10 @@
 
 - ServiceWorkerRegister
 
+## `components/pwa/window-titlebar.tsx`
+
+- WindowTitlebar
+
 ## `components/rights/agreement-chat-sheet.tsx`
 
 - AgreementChatSheet
@@ -1696,6 +1756,10 @@
 
 - AppDialogs
 
+## `components/ui/combobox.tsx`
+
+- Combobox
+
 ## `components/ui/done-check.tsx`
 
 - DoneCheck
@@ -1703,6 +1767,10 @@
 ## `components/ui/help-tip.tsx`
 
 - HelpTip
+
+## `components/ui/searchable-picker.tsx`
+
+- PickerOption, SearchablePicker
 
 ## `components/ui/stepper.tsx`
 
@@ -1718,7 +1786,7 @@
 
 ## `components/wiki/wiki-editor-extensions.ts`
 
-- WikiCallout, WikiExternalEmbedNode, WikiImageNode, WikiVideoNode, createWikiEditorExtensions, wikiEditorExtensions
+- WikiCallout, WikiExternalEmbedNode, WikiFileNode, WikiImageNode, WikiVideoNode, createWikiEditorExtensions, wikiEditorExtensions
 
 ## `components/wiki/wiki-editor.tsx`
 
@@ -1739,6 +1807,10 @@
 ## `components/wiki/wiki-trash.tsx`
 
 - WikiTrash
+
+## `components/wiki/wiki-video-node-view.tsx`
+
+- WikiVideoNodeView
 
 ## `components/wiki/wiki-workspace.tsx`
 
@@ -1994,7 +2066,7 @@
 
 ## `lib/assistant/launcher.ts`
 
-- ASSISTANT_OPEN_EVENT, ASSISTANT_TIP_KEY, AssistantOpenDetail, openAssistant, showAssistantTip
+- ASSISTANT_OPEN_EVENT, ASSISTANT_TIP_KEY, AssistantOpenDetail, hasAssistantLauncher, openAssistant, showAssistantTip
 
 ## `lib/assistant/learning-actions.ts`
 
@@ -2116,13 +2188,33 @@
 
 - SnapshotPoint, getProjectSnapshots, writeProjectSnapshots
 
+## `lib/book-series/actions.ts`
+
+- confirmSeriesTransfer, createBookSeries, removeSeriesBook, removeSeriesCampaign, reviewSeriesBookCosts, saveSeriesBookPlan, updateBookSeries
+
+## `lib/book-series/donation-posting.ts`
+
+- CampaignMatchConflict, prepareSeriesDonationPosting, seriesDonationInput, writeSeriesDonationPosting
+
+## `lib/book-series/ledger.ts`
+
+- SeriesTransaction, ledgerAmount, revalidateBookSeries, seriesBookAssigned, seriesBookSources, seriesGiftBalances, sourceBooks, writeSeriesTransfer
+
+## `lib/book-series/model.ts`
+
+- SeriesTotalsInput, campaignKey, formatSeriesMoney, planSeriesDraw, planSeriesRefund, sameSeriesCosts, seriesReturnLimit, summarizeBookSeries
+
+## `lib/book-series/queries.ts`
+
+- SeriesBook, SeriesBookChoice, SeriesDetail, SeriesProjectTransfer, getProjectSeriesMembership, listBookSeries, listProjectSeriesTransfers, listSeriesAssignmentDonationIds, listSeriesBookChoices, listSeriesCampaigns, listSeriesChoices, loadBookSeries
+
 ## `lib/budget/actions.ts`
 
-- addAcceptedPrintQuoteBudgetLine, addCustomLine, addPayment, addReceipt, applySuggestedPerCopyPrice, deleteBudgetLine, deletePayment, deleteReceipt, enableBudgetPresentation, ensureRoyaltyReminderTasksForAllProjects, generateMouInvoice, markPaymentPaid, markPaymentUnpaid, markRoyaltyPaid, markRoyaltyUnpaid, requestCompletionMouInvoices, requestEpisodeMilestoneMouInvoices, requestMouInvoice, resetBudgetLineRate, saveBudgetPresentation, seedDefaultBudget, sendInvoiceEmail, splitFundingIntoTwoPayments, updateBudgetLine, updateBudgetSettings, updatePayment, updateProjectRoyalties, updateReceipt, voidMouInvoice
+- addAcceptedPrintQuoteBudgetLine, addCustomLine, addPayment, addReceipt, applySuggestedPerCopyPrice, deleteBudgetLine, deletePayment, deleteReceipt, enableBudgetPresentation, ensureRoyaltyReminderTasksForAllProjects, generateMouInvoice, markPaymentPaid, markPaymentUnpaid, markRoyaltyPaid, markRoyaltyUnpaid, refreshPartnerInvoices, requestCompletionMouInvoices, requestEpisodeMilestoneMouInvoices, requestMouInvoice, resetBudgetLineRate, saveBudgetPresentation, saveShippingEstimate, seedDefaultBudget, sendInvoiceEmail, splitFundingIntoTwoPayments, updateBudgetLine, updateBudgetSettings, updatePayment, updateProjectRoyalties, updateReceipt, voidMouInvoice
 
 ## `lib/budget/approval-actions.ts`
 
-- BudgetApprovalActionResult, approveBudgetApprovalAssignment, authorizeCurrentBudgetForProposal, createBudgetApprovalRequest, requestBudgetApprovalChanges, synchronizeBudgetApproval, updateBudgetApprovalTaskDueDate
+- BudgetApprovalActionResult, approveBudgetApprovalAssignment, authorizeCurrentBudgetForProposal, createBudgetApprovalRequest, overrideBudgetApproval, requestBudgetApprovalChanges, synchronizeBudgetApproval, updateBudgetApprovalTaskDueDate
 
 ## `lib/budget/approval-fingerprint.ts`
 
@@ -2234,7 +2326,7 @@
 
 ## `lib/budget/print-options.ts`
 
-- PartnerPrintCandidate, PartnerPrintOption, addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerPrintOptionSchema, partnerQuotePrices, reviewPartnerPrintOptions
+- PartnerPrintCandidate, PartnerPrintOption, addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerPrintOptionSchema, partnerQuotePrices, printOptionCostCents, reviewPartnerPrintOptions
 
 ## `lib/budget/proposal-actions.ts`
 
@@ -2275,6 +2367,14 @@
 ## `lib/budget/setup.ts`
 
 - BudgetSetupBasis, BudgetSetupInput, BudgetSetupPartner, SetupCostDraft, budgetSetupRows, budgetSetupSchema, budgetSetupTotalCents, setupCostsWaitingForSize, setupStandardCosts
+
+## `lib/budget/shipping-estimate-queries.ts`
+
+- getMainShippingPrintSource, shippingSpecsFromPrint
+
+## `lib/budget/shipping-estimate.ts`
+
+- BOOK_PACKING_ALLOWANCE, SHIPPING_LINE_LABEL, ShippingEstimateInput, ShippingRates, ShippingSpecs, estimateBookShipping, reviewShippingEstimate, shippingEstimateInputSchema, shippingRatesFromWorkspace
 
 ## `lib/budget/steps.ts`
 
@@ -2350,7 +2450,7 @@
 
 ## `lib/chat/images.ts`
 
-- ChatImage, chatMessageImages
+- ChatImage, canPreviewChatImage, chatMessageImages
 
 ## `lib/chat/link-preview.ts`
 
@@ -2531,6 +2631,10 @@
 ## `lib/db/schema/blockers.ts`
 
 - blockers
+
+## `lib/db/schema/book-series.ts`
+
+- SeriesCostLine, bookSeries, bookSeriesBooks, bookSeriesCampaigns, bookSeriesChanges, bookSeriesGifts, bookSeriesTransferSources, bookSeriesTransfers
 
 ## `lib/db/schema/budget.ts`
 
@@ -2750,11 +2854,11 @@
 
 ## `lib/donations/match.ts`
 
-- MatchDonation, MatchDonationPromise, MatchProject, MatchReceivable, MatchSharedReceivable, buildDonationSuggestion
+- MatchDonation, MatchDonationPromise, MatchProject, MatchReceivable, MatchSharedReceivable, buildDonationSuggestion, buildSeriesDonationSuggestion, titleMatchesNotes
 
 ## `lib/donations/mou-link.ts`
 
-- DonationMouLinkOption, donationMouLinkOptions
+- DonationMouLinkOption, ReceivedFundingOption, donationMouLinkOptions
 
 ## `lib/donations/proposal-match.ts`
 
@@ -2766,7 +2870,7 @@
 
 ## `lib/donations/types.ts`
 
-- DonationAllocationDraft, DonationConfidence, DonationCsvFormatDTO, DonationCsvFormatProposal, DonationCsvPreview, DonationImportDTO, DonationImportResult, DonationMouPaymentOption, DonationProjectOption, DonationRowDTO, DonationSuggestion, DonationWorkspaceDTO
+- DonationAllocationDraft, DonationConfidence, DonationCsvFormatDTO, DonationCsvFormatProposal, DonationCsvPreview, DonationImportDTO, DonationImportResult, DonationMouPaymentOption, DonationProjectOption, DonationRowDTO, DonationSeriesDraft, DonationSeriesRefundSource, DonationSeriesSuggestion, DonationSuggestion, DonationWorkspaceDTO
 
 ## `lib/email/actions.ts`
 
@@ -3015,6 +3119,10 @@
 ## `lib/files/crop-image.ts`
 
 - PixelCrop, cropToFile, readFileAsDataURL, validateImageFile
+
+## `lib/files/document-name.ts`
+
+- fileContentDisposition, generatedDocumentFilename
 
 ## `lib/files/fetch-download.ts`
 
@@ -3542,7 +3650,7 @@
 
 ## `lib/print/actions.ts`
 
-- EmailDraftOperation, acceptPrintQuote, addPrintPayment, consolidatePrintInvoicePayment, createPrintContact, createPrintRun, createQuoteFromFile, createQuoteFromText, deletePrintPayment, deletePrintRun, draftPrintRfq, draftWireRequest, draftWithAi, learnFromEmailEdit, markPrintPaymentPaid, markPrintPaymentUnpaid, rejectPrintQuote, reopenPrintQuote, retryExtraction, reviewPrintWirePayment, sendPrintRfq, sendWireRequest, startReprint, updatePrintQuote, updatePrintRun, updatePrintSettings
+- EmailDraftOperation, acceptPrintQuote, addPrintPayment, consolidatePrintInvoicePayment, createPrintContact, createPrintRun, createQuoteFromFile, createQuoteFromText, deletePrintPayment, deletePrintRun, draftFullWireRequest, draftPrintRfq, draftWireRequest, draftWithAi, learnFromEmailEdit, markPrintPaymentPaid, markPrintPaymentUnpaid, markPrintPaymentWireSent, rejectPrintQuote, reopenPrintQuote, retryExtraction, reviewPrintWirePayment, sendPrintRfq, sendWireRequest, startReprint, undoPrintPaymentWireSent, updatePrintQuote, updatePrintRun, updatePrintSettings
 
 ## `lib/print/budget-sync.ts`
 
@@ -3586,7 +3694,7 @@
 
 ## `lib/print/estimate-review-actions.ts`
 
-- selectPrintEstimateQuote, stopUsingPrintEstimateQuote
+- savePrintEstimateShipping, selectPrintEstimateQuote, stopUsingPrintEstimateQuote
 
 ## `lib/print/estimate.ts`
 
@@ -3644,6 +3752,10 @@
 
 - PrintRunSpecPatch, QuoteProductionSpecs, quoteHasProductionSpecs, quoteRunSpecPatch, runQuotedTextPages
 
+## `lib/print/quote-shipping.ts`
+
+- QuoteShipping, QuoteShippingDraft, quoteShippingDraftSchema, quoteShippingPreview, shippingForQuote
+
 ## `lib/print/review-flags.ts`
 
 - PrintExtractionSource, PrintReviewFlag, PrintReviewFlagKind, flagLabel
@@ -3678,11 +3790,11 @@
 
 ## `lib/print/wire-payment-review.ts`
 
-- reviewWirePayment
+- getFullWirePayment, reviewWirePayment
 
 ## `lib/projects/actions.ts`
 
-- ProjectFormState, completeProject, createProject, deleteProject, updateProject, updateProjectKind, updateProjectLanguages, updateProjectPrintFunding, updateProjectStatus, updateProjectTitle, updateVideoProductionMode
+- ProjectFormState, completeProject, createProject, deleteProject, reopenProject, updateProject, updateProjectKind, updateProjectLanguages, updateProjectPrintFunding, updateProjectStatus, updateProjectTitle, updateVideoProductionMode
 
 ## `lib/projects/activity-time.ts`
 
@@ -3722,7 +3834,7 @@
 
 ## `lib/projects/drive-actions.ts`
 
-- clearProjectDriveFolder, setProjectDriveFolder
+- clearProjectDriveFolder, startProjectDriveFolderPicker
 
 ## `lib/projects/funding-overview-queries.ts`
 
@@ -3735,6 +3847,10 @@
 ## `lib/projects/funding-queries.ts`
 
 - ProjectFundingSummaryRow, getProjectFundingSummary, listProjectFundingSummaries
+
+## `lib/projects/google-drive-picker.ts`
+
+- beginGoogleDriveFolderPicker, completeGoogleDriveFolderPicker, isProjectDrivePickerCallback, isProjectDrivePickerConfigured
 
 ## `lib/projects/kinds.ts`
 
@@ -3867,6 +3983,10 @@
 ## `lib/push/subscription.ts`
 
 - pushSubscriptionSchema
+
+## `lib/pwa/app-viewport.ts`
+
+- appViewport
 
 ## `lib/pwa/apple-startup-images.ts`
 
@@ -4200,6 +4320,10 @@
 
 - AssistantWikiSearchResult, backfillPublishedWikiSearchIndex, embedWikiRevision, runWikiSearchIndex, searchPublishedWikiForAssistant
 
+## `lib/wiki/upload-client.ts`
+
+- WikiUploadProgress, uploadWikiFile, wikiUploadError
+
 ## `lib/wiki/video-client.ts`
 
 - InspectedWikiVideo, inspectWikiVideo
@@ -4226,7 +4350,7 @@
 
 ## `lib/workspace/queries.ts`
 
-- InvoiceIssuerSnapshot, WorkspaceAiContext, WorkspaceSettings, getInvoiceIssuerSnapshot, getInvoiceSequenceSettings, getWorkspaceAiContext, getWorkspaceLogoFile, getWorkspaceSettings, workspaceSetupComplete
+- InvoiceIssuerSnapshot, WorkspaceAiContext, WorkspaceSettings, getDocumentLogoFile, getInvoiceIssuerSnapshot, getInvoiceSequenceSettings, getWorkspaceAiContext, getWorkspaceSettings, workspaceSetupComplete
 
 ## `scripts/browser-tests-lib.mjs`
 

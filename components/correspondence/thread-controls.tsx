@@ -201,7 +201,7 @@ export function ThreadControls({
       <div className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">Status</Label>
         <Select value={statusMutation.state} onValueChange={onStatus} disabled={statusMutation.pending}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label="Status" className="w-full">
             <SelectValue>
               {(v: string | null) => STATUS_LABEL[v ?? ""] ?? "Status"}
             </SelectValue>
@@ -227,7 +227,7 @@ export function ThreadControls({
       <div className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">Owner</Label>
         <Select value={ownerMutation.state} onValueChange={onOwner} disabled={ownerMutation.pending}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label="Owner" className="w-full">
             <SelectValue>
               {(v: string | null) => labelFor(users, v, "Unassigned")}
             </SelectValue>
@@ -916,7 +916,7 @@ function ThreadProjectLinks({
                   value={kind}
                   onValueChange={(value) => setKind((value ?? "article") as ProjectKind)}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger aria-label="Project type" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -939,7 +939,7 @@ function ThreadProjectLinks({
                       )
                     }
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger aria-label="Video production mode" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

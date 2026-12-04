@@ -64,10 +64,8 @@ export const projects = pgTable("projects", {
   // When the blockers engine last recomputed health (cron, mutation hook, or
   // manual refresh). Null on legacy rows until the next recompute.
   healthComputedAt: timestamp("health_computed_at"),
-  // Google Drive: the project's main working folder (picked via the Drive
-  // Picker, so the app is granted access to write into it). We keep only the
-  // reference — used to deep-link the folder and as the default upload
-  // destination for the project's tasks. Null until a manager links one.
+  // Reference to the project's main Google Drive folder. It opens in Drive
+  // and is the default destination for the project's task uploads.
   driveFolderId: text("drive_folder_id"),
   driveFolderName: text("drive_folder_name"),
   driveFolderUrl: text("drive_folder_url"),

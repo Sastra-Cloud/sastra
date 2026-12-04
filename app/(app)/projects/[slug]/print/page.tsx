@@ -9,6 +9,7 @@ import { listAttachmentsByTargets } from "@/lib/files/queries";
 import { PrintManager } from "@/components/print/print-manager";
 import { listBookSpecPresets } from "@/lib/print/spec-preset-queries";
 import { listEmailDraftsForProject } from "@/lib/email/draft-store";
+import { listGuidanceDismissals } from "@/lib/guidance/queries";
 
 export const metadata = { title: "Print" };
 export const dynamic = "force-dynamic";
@@ -25,16 +26,20 @@ export default async function ProjectPrintPage({
 
   const role = session.user.role as string;
   const canEdit = can(role, "print.manage");
+  const guidanceDismissals = canEdit && session.user.guidanceLevel !== "off"
+    ? listGuidanceDismissals(session.user.id).catch(() => undefined)
+    : undefined;
   const data = await getPrintData(project.id);
   const quoteIds = data.quotes.map((quote) => quote.id);
   const paymentIds = data.payments.map((payment) => payment.id);
-  const [quoteAttachments, paymentAttachments, emailDrafts, specPresets] = await Promise.all([
+  const [quoteAttachments, paymentAttachments, emailDrafts, specPresets, dismissedKeys] = await Promise.all([
     listAttachmentsByTargets("print_quote", quoteIds),
     listAttachmentsByTargets("print_payment", paymentIds),
     canEdit
       ? listEmailDraftsForProject(session.user.id, project.id)
       : Promise.resolve([]),
     canEdit ? listBookSpecPresets() : Promise.resolve([]),
+    guidanceDismissals,
   ]);
 
   const toAttachmentObject = (map: Awaited<typeof quoteAttachments>) =>
@@ -48,6 +53,7 @@ export default async function ProjectPrintPage({
       projectSlug={project.slug}
       projectTitle={project.title}
       canEdit={canEdit}
+      initialStepsDismissed={dismissedKeys?.includes("print-whats-next")}
       wordCount={data.wordCount}
       wordsPerPage={data.wordsPerPage}
       sourcePageCount={data.sourcePageCount}
@@ -139,6 +145,7 @@ export default async function ProjectPrintPage({
         dueDate: payment.dueDate,
         neededByDate: payment.neededByDate,
         wireRequestedAt: payment.wireRequestedAt?.toISOString() ?? null,
+        wireSentAt: payment.wireSentAt?.toISOString() ?? null,
         paidAt: payment.paidAt?.toISOString() ?? null,
         notes: payment.notes,
         taskId: payment.taskId,

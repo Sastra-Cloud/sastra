@@ -26,16 +26,18 @@ export default async function PlanEntryPage() {
       </div>
       <ContentColumn width="compact" className="max-w-xl">
         <Card>
-          <CardContent className="flex items-center justify-between gap-4 py-6">
+          <CardContent className="flex flex-col gap-4 py-6">
             <div className="flex items-center gap-3">
-              <Sparkles className="size-6 text-info" />
+              <Sparkles className="size-6 shrink-0 text-info" />
               <p className="text-sm text-muted-foreground">
                 The interview takes a minute. Nothing is created until you commit.
               </p>
             </div>
-            {aiReady ? <form action={createDraft}>
-              <Button type="submit">Start planning</Button>
-            </form> : <AiSetupGuidance role={user.role} />}
+            {aiReady ? (
+              <form action={createDraft}>
+                <Button type="submit" className="w-full sm:w-auto">Start planning</Button>
+              </form>
+            ) : <AiSetupGuidance role={user.role} />}
           </CardContent>
         </Card>
       </ContentColumn>

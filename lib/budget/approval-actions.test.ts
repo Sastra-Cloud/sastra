@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
   writes: [] as Array<{ table: string; value: unknown }>,
   assignment: null as Record<string, unknown> | null,
+  request: null as Record<string, unknown> | null,
+  outstanding: [] as Array<{ approverId: string; taskId: string }>,
 }));
 vi.mock("@/lib/auth/guards", () => ({
   requireRole: mocks.guard,
@@ -57,10 +59,28 @@ vi.mock("@/lib/db", () => {
             ? [{ title: "Book", slug: "book" }]
             : table === "budget_approval_assignments" && mocks.assignment
               ? [mocks.assignment]
-              : [],
+              : table === "budget_approval_requests" && mocks.request
+                ? [mocks.request]
+                : [],
+        // Unlimited reads: the approvers still outstanding in a round.
+        then(resolve: (rows: unknown[]) => unknown) {
+          return Promise.resolve(
+            table === "budget_approval_assignments" ? mocks.outstanding : [],
+          ).then(resolve);
+        },
       };
       return query;
     },
+    update: (table: Parameters<typeof getTableName>[0]) => ({
+      set: (value: unknown) => ({
+        where: () => {
+          mocks.writes.push({ table: getTableName(table), value });
+          return Object.assign(Promise.resolve(), {
+            returning: async () => [{ id: "request" }],
+          });
+        },
+      }),
+    }),
     insert: (table: Parameters<typeof getTableName>[0]) => ({
       values: (value: unknown) => {
         mocks.writes.push({ table: getTableName(table), value });
@@ -78,6 +98,7 @@ vi.mock("@/lib/db", () => {
 import {
   approveBudgetApprovalAssignment,
   createBudgetApprovalRequest,
+  overrideBudgetApproval,
   requestBudgetApprovalChanges,
 } from "./approval-actions";
 const input = {
@@ -91,6 +112,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.writes = [];
   mocks.assignment = null;
+  mocks.request = null;
+  mocks.outstanding = [];
   mocks.guard.mockResolvedValue({
     user: { id: "requester", name: "Requester" },
   });
@@ -179,4 +202,64 @@ it("accepts decisions only from the assigned reviewer", async () => {
     await requestBudgetApprovalChanges("assignment", "Change printing"),
   ).toEqual({ error: "Only the assigned approver can respond." });
   expect(mocks.writes).toEqual([]);
+});
+
+const roundUnderReview = {
+  id: "00000000-0000-4000-8000-000000000003",
+  status: "pending",
+  fingerprint: "reviewed",
+  requesterId: "requester",
+  projectId: input.projectId,
+  printRunId: null,
+  quotationId: null,
+  projectTitle: "Book",
+  projectSlug: "book",
+};
+const override = {
+  requestId: roundUnderReview.id,
+  fingerprint: "reviewed",
+  reason: "The amount was already approved.",
+};
+
+// Releasing a financial sign-off without every approver is reserved for super
+// admins, and only for the exact version they reviewed.
+it("lets only super admins override, and never for a quotation that changed", async () => {
+  mocks.guard.mockRejectedValueOnce(new Error("denied"));
+  await expect(overrideBudgetApproval(override)).rejects.toThrow("denied");
+  expect(mocks.guard).toHaveBeenCalledWith("super_admin");
+
+  mocks.request = { ...roundUnderReview, fingerprint: "edited-after-review" };
+  mocks.outstanding = [{ approverId: "reviewer", taskId: "task-1" }];
+  expect(await overrideBudgetApproval(override)).toEqual({
+    error: "The quotation changed. Refresh the page and review it again.",
+  });
+  expect(mocks.writes).toEqual([]);
+  expect(mocks.notify).not.toHaveBeenCalled();
+});
+
+// The override must unlock sending, close the approvers' tasks, and leave a record.
+it("approves the round as super admin, closes waiting tasks, and tells the approvers", async () => {
+  mocks.guard.mockResolvedValue({ user: { id: "owner", name: "Owner" } });
+  mocks.request = roundUnderReview;
+  mocks.outstanding = [{ approverId: "reviewer", taskId: "task-1" }];
+
+  expect(await overrideBudgetApproval(override)).toEqual({ ok: true });
+  expect(mocks.writes).toContainEqual({
+    table: "budget_approval_requests",
+    value: expect.objectContaining({
+      status: "approved",
+      overriddenById: "owner",
+      overrideReason: "The amount was already approved.",
+    }),
+  });
+  expect(mocks.writes).toContainEqual({
+    table: "tasks",
+    value: expect.objectContaining({ status: "done" }),
+  });
+  // Approver decisions stay truthful: no assignment is marked approved.
+  expect(mocks.writes.some((write) => write.table === "budget_approval_assignments")).toBe(false);
+  expect(mocks.notify.mock.calls.map(([call]) => call.userId).sort()).toEqual([
+    "requester",
+    "reviewer",
+  ]);
 });

@@ -155,6 +155,12 @@ export const workspaceSettings = pgTable("workspace_settings", {
     .notNull()
     .default("9.00"),
   defaultDeliveryLocation: text("default_delivery_location"),
+  rateShippingPerCbm: numeric("rate_shipping_per_cbm", { precision: 10, scale: 2 })
+    .notNull()
+    .default("189"),
+  shippingHandlingFee: numeric("shipping_handling_fee", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
   financialEmail: text("financial_email"),
   defaultCcEmails: text("default_cc_emails")
     .array()

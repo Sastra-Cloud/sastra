@@ -7,6 +7,7 @@ import { confirmDialog } from "@/lib/dialog-requests";
 import { sendInvoiceEmail } from "@/lib/budget/actions";
 import { saveEmailDraft } from "@/lib/email/draft-actions";
 import type { SponsorshipDetail } from "@/lib/sponsorships/queries";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,8 +72,8 @@ export function SponsorshipEmail({ detail, defaultCc, onClose }: { detail: Spons
     </fieldset>
     <OutgoingAttachmentReview attachments={[{ name: invoiceFile?.originalName ?? `invoice-${invoice.invoiceNumber}.pdf`, mimeType: "application/pdf", sizeBytes: invoiceFile?.sizeBytes,
       previewUrl: `/api/invoices/${invoice.id}?inline=1`, description: `Invoice ${invoice.invoiceNumber}` }]} />
-    {invoice.status === "issued" ? <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={reviewed} disabled={pending}
-      onChange={event => setReviewed(event.target.checked)} />I reviewed this invoice, To, CC, and message and confirm sending.</label>
+    {invoice.status === "issued" ? <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox checked={reviewed} disabled={pending}
+      onCheckedChange={setReviewed} />I reviewed this invoice, To, CC, and message and confirm sending.</label>
       : <p role="status" className="text-sm text-muted-foreground">This invoice is {invoice.status === "sending" ? "awaiting delivery confirmation" : invoice.status}. Check Correspondence before taking further action.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap items-center justify-end gap-2">

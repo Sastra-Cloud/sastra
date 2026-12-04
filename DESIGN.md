@@ -18,6 +18,7 @@ control or data surface.
 
 - Use borders and spacing for routine grouping. `surface-shadow` is a restrained
   2px/8px elevation, never a wide halo paired with a hairline border.
+- Primary action fills use deep ink text and icons in both themes for contrast.
 - Brand orange is for primary action and current selection. Violet, success,
   warning, destructive, and info colors communicate state rather than decoration.
 - Page heroes may carry one subtle brand accent. Do not repeat gradient rules,
@@ -52,6 +53,14 @@ control or data surface.
 
 ## Interaction
 
+- Hover and focus must not change a control's position, size, or surrounding
+  layout. Reserve space for secondary actions or put them in a stable menu.
+- Reveal secondary row actions on both hover and focus within the row. Keep
+  them visible when the device cannot hover; viewport width is not an input
+  capability. Hidden actions must not intercept pointer input.
+- Use a searchable picker for long lists of records such as books and funding
+  destinations. Use the shared Select or the themed native dropdown for short
+  lists. Native dropdowns inherit their styling from the global form rules.
 - On coarse pointers, interactive controls have at least a 44px hit target.
 - Forward navigation to a different app screen opens at the top. Browser
   Back/Forward returns users to their prior position, and in-page hash links

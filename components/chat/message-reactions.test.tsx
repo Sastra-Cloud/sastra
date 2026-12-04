@@ -1,5 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Toggle } from "@/components/ui/toggle";
 import { MessageReactions } from "./message-reactions";
 import type { ChatReaction } from "@/lib/chat/queries";
 
@@ -35,21 +36,21 @@ beforeEach(() => { hooks.values = []; hooks.cursor = 0; vi.clearAllMocks(); });
 describe("message reaction disclosure", () => {
   it("opens one summary without changing a reaction and reveals the full breakdown", () => {
     expect(render().button("View 10 reactions")["aria-label"]).toContain("including yours");
-    expect(render().all.filter(e => "aria-pressed" in e.props)).toHaveLength(0);
+    expect(render().all.filter(e => e.type === Toggle)).toHaveLength(0);
     (render().root.onOpenChange as (open: boolean) => void)(true);
     expect(react).not.toHaveBeenCalled();
-    expect(render().all.filter(e => "aria-pressed" in e.props)).toHaveLength(4);
-    expect(render().button("Remove your 👍")["aria-pressed"]).toBe(true);
-    expect(render().button("Add your ❤️")["aria-pressed"]).toBe(false);
+    expect(render().all.filter(e => e.type === Toggle)).toHaveLength(4);
+    expect(render().button("Remove your 👍").pressed).toBe(true);
+    expect(render().button("Add your ❤️").pressed).toBe(false);
   });
   it("closes after selecting a reaction and prevents writes while pending", () => {
     (render().root.onOpenChange as (open: boolean) => void)(true);
-    (render().button("Add your ❤️").onClick as () => void)();
+    (render().button("Add your ❤️").onPressedChange as (pressed: boolean) => void)(true);
     expect(react).toHaveBeenCalledExactlyOnceWith("❤️");
     expect(render().root.open).toBe(false);
     (render().root.onOpenChange as (open: boolean) => void)(true);
     expect(render(reactions, true).button("Add your ❤️").disabled).toBe(true);
-    (render(reactions, true).button("Add your ❤️").onClick as () => void)();
+    (render(reactions, true).button("Add your ❤️").onPressedChange as (pressed: boolean) => void)(true);
     expect(react).toHaveBeenCalledTimes(1);
     expect(render(reactions, true).root.open).toBe(true);
     expect(render(reactions, true).button("View 10 reactions").disabled).toBeUndefined();

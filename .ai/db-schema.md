@@ -69,6 +69,16 @@ Table and enum exports parsed from `lib/db/schema/`.
 
 - `blockers` (pgTable)
 
+## `lib/db/schema/book-series.ts`
+
+- `bookSeries` (pgTable)
+- `bookSeriesBooks` (pgTable)
+- `bookSeriesCampaigns` (pgTable)
+- `bookSeriesChanges` (pgTable)
+- `bookSeriesGifts` (pgTable)
+- `bookSeriesTransfers` (pgTable)
+- `bookSeriesTransferSources` (pgTable)
+
 ## `lib/db/schema/budget.ts`
 
 - `budgetApprovalAssignments` (pgTable)

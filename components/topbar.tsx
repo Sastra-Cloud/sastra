@@ -2,6 +2,9 @@
 
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AssistantShortcut } from "@/components/assistant/assistant-shortcut";
+import { hasAssistantLauncher } from "@/lib/assistant/launcher";
 import { Bell, Menu, UserRound } from "lucide-react";
 
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -53,6 +56,7 @@ export function Topbar({
   role: string;
   canManage?: boolean;
 }) {
+  const mobileAssistant = hasAssistantLauncher(usePathname());
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const badges = useNavigationBadges();
@@ -110,11 +114,11 @@ export function Topbar({
           </SheetContent>
         </Sheet>
 
-        <Link href="/dashboard" className="lg:hidden">
+        <Link href="/dashboard" data-topbar-home className="lg:hidden">
           <Brand textClassName="hidden sm:inline" />
         </Link>
 
-        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <div data-topbar-actions className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
           <div className="hidden lg:block">
             <PresenceMenu
               userId={userId}
@@ -126,7 +130,8 @@ export function Topbar({
           <NotificationBell />
           <PinnedTasksToggle />
           <TimerWidget />
-          <ThemeToggle />
+          <div className={mobileAssistant ? "hidden lg:block" : undefined}><ThemeToggle /></div>
+          {mobileAssistant && <div className="lg:hidden"><AssistantShortcut /></div>}
           <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
             <SheetTrigger
               render={
@@ -203,6 +208,11 @@ export function Topbar({
                     Notification settings
                   </Button>
                 </div>
+                {mobileAssistant && (
+                  <div className="flex items-center justify-between px-3 text-sm">
+                    Appearance <ThemeToggle />
+                  </div>
+                )}
                 <PresenceStatusButtons />
                 <SignOutButton className="w-full justify-start" />
               </div>

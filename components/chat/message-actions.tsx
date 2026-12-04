@@ -4,7 +4,10 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "
 import { Copy, MoreHorizontal, Pencil, Pin, PinOff, Plus, Reply, SmilePlus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Menu } from "@base-ui/react/menu";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup,
+  DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { MESSAGE_NATIVE_CONTROLS, useMessageHold } from "./use-message-hold";
@@ -49,7 +52,6 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (!picker || !sheet) return;
-    // The sheet is portaled after the menu's closing focus handoff.
     pickerClose.current?.focus({ preventScroll: true });
     const viewport = window.visualViewport;
     const update = () => {
@@ -103,10 +105,36 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
   function getComposerInput() {
     return surface.current?.closest("[data-chat-thread]")?.querySelector<HTMLTextAreaElement>("[data-chat-composer] textarea") ?? null;
   }
+  function deleteFromMenu() {
+    trigger.current?.focus({ preventScroll: true });
+    setEditHandoff(true);
+    setOpen(false);
+    onDelete();
+  }
+
+  function getMenuAnchorRect() {
+    const anchor = (reactionsOnly ? reactionTrigger : surface).current;
+    if (!anchor) return new DOMRect();
+
+    const rect = anchor.getBoundingClientRect();
+    const { boundary, split } = layout;
+    if (!boundary || !menu) return rect;
+
+    // UI SDK collides with the viewport. Keep the menu within the transcript when it fits there.
+    const width = menu.offsetWidth;
+    const alignLeft = isOwn !== (getComputedStyle(anchor).direction === "rtl");
+    const left = alignLeft ? rect.left : rect.right - width;
+    const clampedLeft = Math.max(boundary.x + 12, Math.min(left, boundary.x + boundary.width - 12 - width));
+    const minTop = boundary.y + 12;
+    const maxTop = boundary.y + boundary.height - 12 - menu.offsetHeight;
+    const top = rect.top - menu.offsetHeight - 8;
+    const y = split ? rect.y : rect.y + Math.max(minTop, Math.min(top, maxTop)) - top;
+    return new DOMRect(rect.x + clampedLeft - left, y, rect.width, rect.height);
+  }
+
   function replyToMessage() {
     if (!available || replyDisabled || !onReply) return;
     replyHandoff.current = true;
-    setEditHandoff(true);
     setOpen(false);
     onReply();
     // Keep this in the gesture so touch keyboards can open as well.
@@ -115,11 +143,11 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
   const itemClass = "flex min-h-11 w-full cursor-default items-center gap-2 rounded-xl px-3 text-sm outline-none data-highlighted:bg-muted data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
   return <>
     <TooltipProvider delay={450}>
-    <Menu.Root open={open} modal={false} triggerId={`${reactionsOnly ? "message-reactions" : "message-actions"}-${m.id}`} onOpenChange={(next, details) => {
+    <DropdownMenu open={open} modal={false} onOpenChange={(next, details) => {
       if (next) {
         replyHandoff.current = false;
         setEditHandoff(false);
-        setReactionsOnly(!!(details && details.event.target instanceof Element && details.event.target.closest("[data-message-react-trigger]")));
+        setReactionsOnly(Boolean(details?.event?.target instanceof Element && details.event.target.closest("[data-message-react-trigger]")));
       }
       setOpen(next);
     }}>
@@ -143,70 +171,74 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
         {children}
         <div data-message-tools="" className={cn("conversation-message-tools absolute top-1/2 flex -translate-y-1/2 items-center", isOwn ? "right-full flex-row-reverse pr-2" : "left-full pl-2")}>
           <Tooltip>
-            <Menu.Trigger id={`message-actions-${m.id}`} render={<TooltipTrigger render={<Button ref={trigger} type="button" variant="ghost" size="icon" />} />} disabled={!available}
+            <DropdownMenuTrigger id={`message-actions-${m.id}`} render={<TooltipTrigger render={<Button ref={trigger} type="button" variant="ghost" size="icon" />} />} disabled={!available}
               aria-label={`Message actions: ${m.content?.slice(0, 60) || "Attachment"}, ${m.authorName ?? "Teammate"}, ${time}`}
               className="conversation-message-more size-11 rounded-full text-muted-foreground">
               <MoreHorizontal className="size-4" />
-            </Menu.Trigger>
+            </DropdownMenuTrigger>
             <TooltipContent className="motion-reduce:animate-none">More actions</TooltipContent>
           </Tooltip>
           {onReply ? <Tooltip>
             <TooltipTrigger render={<Button type="button" variant="ghost" size="icon" />} aria-label="Reply to message"
-              disabled={!available || replyDisabled} onClick={replyToMessage} className="conversation-message-quick size-8 rounded-full text-muted-foreground">
+              disabled={!available || replyDisabled} onClick={replyToMessage} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
               <Reply className="size-4" />
             </TooltipTrigger>
             <TooltipContent className="motion-reduce:animate-none">Reply</TooltipContent>
           </Tooltip> : null}
           <Tooltip>
-            <Menu.Trigger id={`message-reactions-${m.id}`} data-message-react-trigger=""
+            <DropdownMenuTrigger id={`message-reactions-${m.id}`} data-message-react-trigger=""
               render={<TooltipTrigger render={<Button ref={reactionTrigger} type="button" variant="ghost" size="icon" />} />} aria-label="React to message"
-              disabled={!available || reactionPending} className="conversation-message-quick size-8 rounded-full text-muted-foreground">
+              disabled={!available || reactionPending} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
               <SmilePlus className="size-4" />
-            </Menu.Trigger>
+            </DropdownMenuTrigger>
             <TooltipContent className="motion-reduce:animate-none">React</TooltipContent>
           </Tooltip>
         </div>
       </div>
-      <Menu.Portal>
-        <Menu.Positioner anchor={reactionsOnly ? reactionTrigger : surface} positionMethod="fixed" side={layout.split ? "bottom" : "top"}
-          align={isOwn ? "start" : "end"}
-          sideOffset={layout.split ? ({ anchor }) => -anchor.height - layout.reactionHeight - 8 : 8}
-          sticky collisionBoundary={layout.boundary} collisionPadding={12} collisionAvoidance={{ side: "shift", align: "shift" }} className="isolate z-50">
-          <Menu.Popup ref={setMenu} finalFocus={() => replyHandoff.current ? getComposerInput() : picker || editHandoff ? false : (reactionsOnly ? reactionTrigger : trigger).current} aria-label="Message actions"
-            data-layout={layout.split ? "split" : "compact"}
-            style={{ gap: layout.gap, maxHeight: layout.height || "calc(100dvh - 24px)", maxWidth: layout.width || "calc(100dvw - 24px)" }}
-            className="conversation-message-menu flex w-72 max-w-[calc(100vw-1.5rem)] flex-col rounded-2xl text-popover-foreground outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none">
-            <Menu.Group ref={reactionBar} aria-label="Reactions" className="conversation-message-reactions grid shrink-0 grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] p-2"
-              onKeyDown={event => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([data-disabled])'));
-                const index = items.indexOf(document.activeElement as HTMLElement);
-                if (index < 0) return;
-                event.preventDefault();
-                event.stopPropagation();
-                items[(index + (event.key === "ArrowRight" ? 1 : items.length - 1)) % items.length]?.focus();
-              }}>
-              {frequentEmojis.slice(0, 5).map(emoji => <Menu.CheckboxItem key={emoji} disabled={reactionPending} onClick={() => react(emoji)}
-                aria-label={`React ${emoji}`} checked={selected(emoji)} closeOnClick
-                className="flex size-11 cursor-default items-center justify-center rounded-xl text-2xl outline-none data-highlighted:bg-muted data-checked:bg-primary/15 data-checked:ring-1 data-checked:ring-primary/50 data-disabled:opacity-50">{emoji}</Menu.CheckboxItem>)}
-              <Menu.Item className="flex size-11 cursor-default items-center justify-center rounded-xl outline-none data-highlighted:bg-muted data-disabled:opacity-50" aria-label="More reactions"
-                disabled={reactionPending} closeOnClick={false} onClick={() => { setOpen(false); setPicker(true); }}><Plus className="size-5" /></Menu.Item>
-            </Menu.Group>
-            {!reactionsOnly ? <Menu.Group ref={commands} aria-label="Actions" className="conversation-message-commands min-h-0 overflow-y-auto overscroll-contain p-2">
-              <p className="truncate px-3 py-2 text-xs text-muted-foreground">{m.authorName ?? "Teammate"} · {time}</p>
-              {available && onReply ? <Menu.Item className={itemClass} disabled={replyDisabled} closeOnClick={false} onClick={replyToMessage}><Reply />Reply</Menu.Item> : null}
-              {isOwn && available && m.content && m.status === "sent" && onEdit ? <Menu.Item className={itemClass} disabled={editDisabled} closeOnClick={false}
-                onClick={() => { setEditHandoff(true); setOpen(false); onEdit(); }}><Pencil />Edit message</Menu.Item> : null}
-              {m.content ? <Menu.Item className={itemClass} disabled={copying} closeOnClick={false} onClick={copyMessageText}><Copy />{copying ? "Copying…" : "Copy text"}</Menu.Item> : null}
-              <Menu.Item className={itemClass} disabled={pinPending} closeOnClick={false}
-                onClick={() => { onTogglePin(); setOpen(false); }}>{pin ? <PinOff /> : <Pin />}{pin ? "Unpin message" : "Pin message"}</Menu.Item>
-              {isOwn ? <><Menu.Separator className="mx-2 my-1 h-px bg-border" /><Menu.Item className={cn(itemClass, "text-destructive data-highlighted:bg-destructive/10")}
-                disabled={editPending} closeOnClick={false} onClick={() => { setOpen(false); onDelete(); }}><Trash2 />Delete message</Menu.Item></> : null}
-            </Menu.Group> : null}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+      <DropdownMenuContent
+        ref={setMenu}
+        unstyled
+        anchor={{ getBoundingClientRect: getMenuAnchorRect }}
+        side={layout.split ? "bottom" : "top"}
+        align={isOwn ? "start" : "end"}
+        sideOffset={layout.split ? 8 - layout.gap - layout.reactionHeight : 8}
+        collisionPadding={12}
+        finalFocus={picker || editHandoff ? "none" : () =>
+          replyHandoff.current ? getComposerInput() : (reactionsOnly ? reactionTrigger : trigger).current}
+        aria-label="Message actions"
+        data-layout={layout.split ? "split" : "compact"}
+        style={{ gap: layout.gap, maxHeight: layout.height || "calc(100dvh - 24px)", maxWidth: layout.width || "calc(100dvw - 24px)" }}
+        className="conversation-message-menu flex w-72 max-w-[calc(100vw-1.5rem)] flex-col rounded-2xl text-popover-foreground outline-none transition-opacity duration-150 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0"
+      >
+        <DropdownMenuGroup ref={reactionBar} aria-label="Reactions" className="conversation-message-reactions grid shrink-0 grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] p-2"
+          onKeyDown={event => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([data-disabled])'));
+            const index = items.indexOf(document.activeElement as HTMLElement);
+            if (index < 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            items[(index + (event.key === "ArrowRight" ? 1 : items.length - 1)) % items.length]?.focus();
+          }}>
+          {frequentEmojis.slice(0, 5).map(emoji => <DropdownMenuCheckboxItem unstyled key={emoji} value={emoji} disabled={reactionPending} onCheckedChange={() => react(emoji)}
+            aria-label={`React ${emoji}`} checked={selected(emoji)} closeOnSelect
+            className="flex size-11 cursor-default items-center justify-center rounded-xl text-2xl outline-none data-highlighted:bg-muted data-checked:bg-primary/15 data-checked:ring-1 data-checked:ring-primary/50 data-disabled:opacity-50">{emoji}</DropdownMenuCheckboxItem>)}
+          <DropdownMenuItem unstyled className="flex size-11 cursor-default items-center justify-center rounded-xl outline-none data-highlighted:bg-muted data-disabled:opacity-50" aria-label="More reactions"
+            disabled={reactionPending} closeOnClick={false} onClick={() => { setOpen(false); setPicker(true); }}><Plus className="size-5" /></DropdownMenuItem>
+        </DropdownMenuGroup>
+        {!reactionsOnly ? <DropdownMenuGroup ref={commands} aria-label="Actions" className="conversation-message-commands min-h-0 overflow-y-auto overscroll-contain p-2">
+          <p className="truncate px-3 py-2 text-xs text-muted-foreground">{m.authorName ?? "Teammate"} · {time}</p>
+          {available && onReply ? <DropdownMenuItem unstyled className={itemClass} disabled={replyDisabled} closeOnClick={false} onClick={replyToMessage}><Reply />Reply</DropdownMenuItem> : null}
+          {isOwn && available && m.content && m.status === "sent" && onEdit ? <DropdownMenuItem unstyled className={itemClass} disabled={editDisabled} closeOnClick={false}
+            onClick={() => { setEditHandoff(true); setOpen(false); onEdit(); }}><Pencil />Edit message</DropdownMenuItem> : null}
+          {m.content ? <DropdownMenuItem unstyled className={itemClass} disabled={copying} closeOnClick={false} onClick={copyMessageText}><Copy />{copying ? "Copying…" : "Copy text"}</DropdownMenuItem> : null}
+          <DropdownMenuItem unstyled className={itemClass} disabled={pinPending} closeOnClick={false}
+            onClick={() => { onTogglePin(); setOpen(false); }}>{pin ? <PinOff /> : <Pin />}{pin ? "Unpin message" : "Pin message"}</DropdownMenuItem>
+          {isOwn ? <><DropdownMenuSeparator className="mx-2 my-1 h-px bg-border" /><DropdownMenuItem unstyled className={cn(itemClass, "text-destructive data-highlighted:bg-destructive/10")}
+            disabled={editPending} closeOnClick={false} onClick={deleteFromMenu}><Trash2 />Delete message</DropdownMenuItem></> : null}
+        </DropdownMenuGroup> : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
     </TooltipProvider>
     <Sheet open={picker} onOpenChange={setPicker}>
       {picker ? <SheetContent ref={setSheet} side="bottom" showCloseButton={false} finalFocus={reactionsOnly ? reactionTrigger : trigger} initialFocus={pickerClose}

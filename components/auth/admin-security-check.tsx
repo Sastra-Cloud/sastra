@@ -115,9 +115,6 @@ export function AdminSecurityCheck({
               Sent to {email}. It expires in 10 minutes.
             </p>
           </div>
-          {verifyState.error ? (
-            <p className="text-sm text-destructive">{verifyState.error}</p>
-          ) : null}
           <Button type="submit" disabled={verifying || passkeyPending}>
             {verifying ? (
               <Loader2 className="size-4 animate-spin" />
@@ -134,12 +131,12 @@ export function AdminSecurityCheck({
           >
             {sending ? "Sending…" : "Send a new code"}
           </Button>
+          {verifyState.error ? (
+            <p role="alert" className="text-sm text-destructive">{verifyState.error}</p>
+          ) : null}
         </form>
       ) : (
         <form action={sendAction}>
-          {sendState.error ? (
-            <p className="mb-3 text-sm text-destructive">{sendState.error}</p>
-          ) : null}
           <Button
             type="submit"
             variant={hasPasskey ? "outline" : "default"}
@@ -154,6 +151,9 @@ export function AdminSecurityCheck({
             )}
             {sending ? "Sending code…" : `Email a code to ${email}`}
           </Button>
+          {sendState.error ? (
+            <p role="alert" className="mt-3 text-sm text-destructive">{sendState.error}</p>
+          ) : null}
         </form>
       )}
     </div>

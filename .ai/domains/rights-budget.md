@@ -9,6 +9,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `app/api/invoices/[invoiceId]/route.ts`
 - `components/budget/approval-decision-controls.test.tsx`
 - `components/budget/approval-decision-controls.tsx`
+- `components/budget/approval-override-controls.tsx`
 - `components/budget/budget-approval-panel.tsx`
 - `components/budget/budget-attention-summary.tsx`
 - `components/budget/budget-line-invoice.tsx`
@@ -20,6 +21,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/budget/completion-date-planner.tsx`
 - `components/budget/donation-mou-link.test.tsx`
 - `components/budget/donation-mou-link.tsx`
+- `components/budget/expected-payment-funding-link.tsx`
 - `components/budget/funding-partner-notice.tsx`
 - `components/budget/funding-path-panel.tsx`
 - `components/budget/funding-receipts.tsx`
@@ -37,6 +39,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/budget/reconciliation-panel.tsx`
 - `components/budget/royalties-card.tsx`
 - `components/budget/royalty-payments.tsx`
+- `components/budget/shipping-estimate-editor.tsx`
 - `components/rights/agreement-chat-sheet.tsx`
 - `components/rights/compliance-card.tsx`
 - `components/rights/license-fee-payments.tsx`
@@ -85,6 +88,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/budget/line-invoice.ts`
 - `lib/budget/mou-payments.test.ts`
 - `lib/budget/mou-payments.ts`
+- `lib/budget/partner-invoice-refresh.test.ts`
 - `lib/budget/partner-line-state.test.ts`
 - `lib/budget/partner-line-state.ts`
 - `lib/budget/partner-quotation-actions.test.ts`
@@ -92,8 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/budget/partner-quotation-context.test.ts`
 - `lib/budget/partner-quotation-context.ts`
 - `lib/budget/partner-quotation-queries.ts`
-- `lib/budget/partner-quotation.test.ts`
-- `lib/budget/partner-quotations.test.ts`
-- `lib/budget/partner-quotations.ts`
-- `lib/budget/partner-quote-route.test.ts`
-... 42 more
+... 49 more

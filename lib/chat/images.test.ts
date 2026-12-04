@@ -16,11 +16,13 @@ function attachment(id: string, mimeType: string, name = "image.png"): Attachmen
 }
 
 describe("chatMessageImages", () => {
-  it("builds one message gallery in attachment order without documents or audio", () => {
+  it("builds one message gallery in attachment order using browser-previewable images", () => {
     const images = chatMessageImages([
       attachment("document", "application/pdf", "proof.pdf"),
       attachment("first", "image/png"),
       attachment("voice", "audio/webm", "recording.webm"),
+      attachment("design", "image/vnd.adobe.photoshop", "cover.psd"),
+      attachment("scan", "image/tiff", "cover.tiff"),
       attachment("second", "image/jpeg"),
     ]);
 

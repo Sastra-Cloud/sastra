@@ -247,22 +247,37 @@ export function ProjectsSkeleton() {
   return (
     <LoadingFrame>
       <div className="@container/projects min-w-0 space-y-6">
-        <PageHeroSkeleton actions={3} />
-        <CardSkeleton className="surface-shadow space-y-3">
-          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] @[76rem]/projects:grid-cols-[minmax(12.5rem,1fr)_7.75rem_8rem_11.25rem_9.25rem_13.75rem_auto]">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <Skeleton
-                key={index}
-                className={cn(
-                  "h-10 rounded-lg",
-                  index === 0 && "sm:col-span-full @[76rem]/projects:col-span-1",
-                  index === 5 && "w-24"
-                )}
-              />
+        <div className="surface-shadow flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <Skeleton className="size-12 shrink-0 rounded-xl" />
+            <div className="grid min-w-0 gap-2">
+              <Skeleton className="h-8 w-28" />
+              <Skeleton className="h-5 w-72 max-w-full" />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            {["w-28", "w-32", "w-40", "w-36"].map((width) => (
+              <Skeleton key={width} className={cn("h-10 rounded-lg pointer-coarse:h-11", width)} />
             ))}
           </div>
-          <Skeleton className="h-4 w-36" />
-        </CardSkeleton>
+        </div>
+        <div className="surface-shadow space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+          <div className="space-y-3 @[76rem]/projects:hidden">
+            <Skeleton className="h-11 w-full rounded-lg" />
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_minmax(14rem,18rem)]">
+              <Skeleton className="h-11 rounded-lg" />
+              <Skeleton className="h-11 rounded-lg" />
+            </div>
+          </div>
+          <div className="hidden gap-3 @[76rem]/projects:grid @[76rem]/projects:grid-cols-[minmax(12.5rem,1fr)_7.75rem_8rem_11.25rem_9.25rem_13.75rem_auto]">
+            {Array.from({ length: 7 }).map((_, index) => (
+              <Skeleton key={index} className="h-10 rounded-lg last:w-20" />
+            ))}
+          </div>
+          <div className="flex h-8 items-center border-t pt-3 sm:h-11 @[76rem]/projects:h-8">
+            <Skeleton className="h-4 w-36" />
+          </div>
+        </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4">
           {Array.from({ length: 6 }).map((_, index) => (
             <CardSkeleton key={index} className="h-[13.5rem] space-y-4">

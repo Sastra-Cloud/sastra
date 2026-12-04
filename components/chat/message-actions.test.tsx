@@ -1,3 +1,6 @@
+// @vitest-environment happy-dom
+
+import "@/test/ui-sdk-dom";
 import { Children, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -37,7 +40,7 @@ function render() {
     popover: all.find(e => "open" in e.props)!.props,
     surface: all.find(e => "data-message-press-surface" in e.props)!.props,
     menu: all.find(e => e.props["aria-label"] === "Message actions")!.props,
-    button: (label: string) => all.find(e => typeof e.props.onClick === "function" && (e.props["aria-label"] === label || e.props.children && Children.toArray(e.props.children as ReactNode).includes(label)))!.props,
+    button: (label: string) => all.find(e => (typeof e.props.onClick === "function" || typeof e.props.onCheckedChange === "function") && (e.props["aria-label"] === label || e.props.children && Children.toArray(e.props.children as ReactNode).includes(label)))!.props,
   };
 }
 beforeEach(() => { hooks.values = []; hooks.cursor = 0; vi.clearAllMocks(); });
@@ -47,9 +50,9 @@ describe("message actions", () => {
     (render().button("Edit message").onClick as () => void)();
     expect(edit).toHaveBeenCalledOnce();
     expect(render().popover.open).toBe(false);
-    expect((render().menu.finalFocus as () => unknown)()).toBe(false);
+    expect(render().menu.finalFocus).toBe("none");
     hooks.hold!();
-    expect((render().menu.finalFocus as () => unknown)()).not.toBe(false);
+    expect(render().menu.finalFocus).toBeTypeOf("function");
     const composer = { focus: vi.fn() };
     (render().surface.ref as { current: unknown }).current = {
       closest: () => ({ querySelector: () => composer }),
@@ -104,7 +107,7 @@ describe("message actions", () => {
   it("highlights your quick reaction and closes after choosing", () => {
     (render().popover.onOpenChange as (open: boolean) => void)(true);
     expect(render().button("React 👍").checked).toBe(true);
-    (render().button("React 👍").onClick as () => void)();
+    (render().button("React 👍").onCheckedChange as () => void)();
     expect(react).toHaveBeenCalledWith("👍");
     expect(render().popover.open).toBe(false);
   });

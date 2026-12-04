@@ -7,6 +7,7 @@ import { PanelRight, Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { getTaskPinSnapshot, setTaskPinned } from "@/lib/tasks/pin-actions";
 import { updateTaskStatus } from "@/lib/tasks/actions";
@@ -46,6 +47,7 @@ type PanelContext = {
   open: boolean;
   available: boolean;
   docked: boolean;
+  assistantOpen: boolean;
   snapshot: Snapshot;
   loading: boolean;
   loaded: boolean;
@@ -150,7 +152,7 @@ export function PinnedTasksProvider({ children, userId }: { children: React.Reac
       errorMessage: "Could not complete the task. It has been restored.",
     });
   };
-  return <Context value={{ userId, open, available, docked: available && open && !assistantOpen,
+  return <Context value={{ userId, open, available, assistantOpen, docked: available && open && !assistantOpen,
     snapshot: optimistic.state, loading, loaded, error, pendingIds: optimistic.pendingKeys,
     setOpen, setAvailable, setAssistantOpen, setPinned, complete, refresh }}>
     {children}
@@ -169,12 +171,22 @@ export function PinnedTasksWorkspace({ children }: { children: React.ReactNode }
     observer.observe(element);
     return () => observer.disconnect();
   }, [setAvailable]);
-  return <div ref={ref} className="flex min-h-0 min-w-0 flex-col">{children}</div>;
+  return <div ref={ref} className="@container/pin-workspace flex min-h-0 min-w-0 flex-col">{children}</div>;
 }
 
 export function PinnedTasksCanvas({ children }: { children: React.ReactNode }) {
   const panel = usePinnedTasks();
-  return <div className={cn("grid min-w-0 flex-1", panel?.docked && "grid-cols-[minmax(0,1fr)_21rem]")}>
+  // The preference lives on this device. Restore its grid track before the
+  // first paint, including for browsers that saved it before this version.
+  return <div
+    data-pins-open={panel?.open && !panel.assistantOpen}
+    suppressHydrationWarning
+    className="grid min-w-0 flex-1 @[1152px]/pin-workspace:data-[pins-open=true]:grid-cols-[minmax(0,1fr)_21rem]"
+  >
+    <script
+      data-preference-key={panel ? `sastra:task-panel:v1:${panel.userId}` : undefined}
+      dangerouslySetInnerHTML={{ __html: "try{const script=document.currentScript;if(localStorage.getItem(script.dataset.preferenceKey)==='open')script.parentElement.dataset.pinsOpen='true'}catch{}" }}
+    />
     {children}
     {panel?.docked ? <PinnedTasksPanel /> : null}
   </div>;
@@ -182,23 +194,23 @@ export function PinnedTasksCanvas({ children }: { children: React.ReactNode }) {
 
 export function PinnedTasksToggle() {
   const panel = usePinnedTasks();
-  if (!panel?.available) return null;
-  return <Button id="pinned-tasks-toggle" variant="ghost" size="icon" aria-label={panel.open ? "Close pinned tasks" : "Open pinned tasks"}
+  if (!panel) return null;
+  return <Button className="hidden @[1152px]/pin-workspace:inline-flex" id="pinned-tasks-toggle" variant="ghost" size="icon" aria-label={panel.open ? "Close pinned tasks" : "Open pinned tasks"}
     title="Pinned tasks" aria-expanded={panel.docked} aria-controls={panel.docked ? "pinned-tasks-panel" : undefined}
     onClick={() => panel.setOpen(!panel.open)}>
     <PanelRight className="size-5" />
   </Button>;
 }
 
-export function TaskPinButton({ task }: { task: MyTaskRow }) {
+export function TaskPinButton({ task, className }: { task: MyTaskRow; className?: string }) {
   const panel = usePinnedTasks();
-  if (!panel?.available || task.assignedTo !== panel.userId || task.status === "done" || task.id.startsWith("optimistic-")) return null;
+  if (!panel || task.assignedTo !== panel.userId || task.status === "done" || task.id.startsWith("optimistic-")) return null;
   const pinned = panel.snapshot.pinnedIds.includes(task.id);
-  return <Button type="button" variant="ghost" size="icon" disabled={!panel.loaded || panel.pendingIds.has(task.id)}
-    aria-label={`${pinned ? "Unpin" : "Pin"} ${task.title}`} aria-pressed={pinned}
+  return <Toggle variant="ghost" size="icon" disabled={!panel.loaded || panel.pendingIds.has(task.id)}
+    aria-label={`${pinned ? "Unpin" : "Pin"} ${task.title}`} pressed={pinned}
     title={pinned ? "Unpin from task panel" : "Pin to task panel"}
-    className={cn(pinned ? "text-primary" : "text-muted-foreground")}
-    onClick={() => { panel.setPinned(task, !pinned); if (!pinned) panel.setOpen(true); }}>
+    className={cn("hidden @[1152px]/pin-workspace:inline-flex", pinned ? "text-primary" : "text-muted-foreground", className)}
+    onPressedChange={(pressed) => { panel.setPinned(task, pressed); if (pressed) panel.setOpen(true); }}>
     {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
-  </Button>;
+  </Toggle>;
 }

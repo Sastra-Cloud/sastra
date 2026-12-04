@@ -4,6 +4,7 @@
   ],
   "app/(app)/agreements/[id]/page.tsx": [
     "@/lib/budget/invoice-details",
+    "@/lib/files/document-name",
     "next/link",
     "@/components/agreements/payment-delivery",
     "@/components/agreements/invoice-send",
@@ -53,6 +54,25 @@
     "@/lib/assistant/queries",
     "@/lib/assistant/memory",
     "@/components/assistant/assistant-workspace"
+  ],
+  "app/(app)/book-series/[id]/page.tsx": [
+    "next/navigation",
+    "zod",
+    "@/components/book-series/book-series-detail",
+    "@/lib/auth/assurance",
+    "@/lib/auth/guards",
+    "@/lib/auth/policy",
+    "@/lib/book-series/actions",
+    "@/lib/book-series/queries"
+  ],
+  "app/(app)/book-series/page.tsx": [
+    "next/link",
+    "lucide-react",
+    "@/components/book-series/create-series-dialog",
+    "@/components/cockpit",
+    "@/components/ui/badge",
+    "@/lib/book-series/model",
+    "@/lib/book-series/queries"
   ],
   "app/(app)/chat/[channelId]/page.tsx": [
     "@/components/assistant/assistant-shortcut",
@@ -178,11 +198,17 @@
   ],
   "app/(app)/donations/page.tsx": [
     "lucide-react",
+    "next/link",
+    "zod",
     "@/components/cockpit",
     "@/components/donations/donation-import-button",
     "@/components/donations/donations-workspace",
     "@/lib/auth/guards",
-    "@/lib/donations/queries"
+    "@/lib/donations/queries",
+    "@/components/ui/button",
+    "@/lib/book-series/queries",
+    "@/lib/budget/reconcile-math",
+    "@/lib/donations/types"
   ],
   "app/(app)/error.tsx": [
     "next/link",
@@ -319,6 +345,9 @@
     "@/lib/episodes/queries",
     "@/lib/budget/queries",
     "@/lib/budget/print-options",
+    "@/lib/budget/shipping-estimate-queries",
+    "@/lib/print/quote-shipping",
+    "@/lib/budget/shipping-estimate",
     "@/lib/rights/queries",
     "@/lib/ai/usage-queries",
     "@/lib/budget/reconcile",
@@ -340,6 +369,7 @@
     "@/lib/budget/funding-partner",
     "@/components/budget/funding-partner-notice",
     "@/components/budget/funding-receipts",
+    "@/lib/files/document-name",
     "@/lib/donations/mou-link",
     "@/components/budget/mou-payments",
     "@/components/budget/budget-line-invoice",
@@ -353,6 +383,7 @@
     "@/components/budget/budget-approval-panel",
     "@/components/budget/budget-attention-summary",
     "@/components/guidance/step-list",
+    "@/lib/guidance/queries",
     "@/lib/budget/steps",
     "@/components/guidance/walk-me-through",
     "@/components/budget/budget-section",
@@ -364,7 +395,10 @@
     "@/lib/donations/queries",
     "@/lib/projects/funding-overview-queries",
     "@/components/projects/project-funding-overview",
-    "@/lib/budget/payment-percentage"
+    "@/lib/budget/payment-percentage",
+    "@/components/book-series/project-book-series",
+    "@/lib/book-series/queries",
+    "@/lib/projects/print-funding"
   ],
   "app/(app)/projects/[slug]/chat/loading.tsx": [
     "@/components/page-skeleton"
@@ -482,6 +516,7 @@
     "@/components/ui/help-tip",
     "@/components/files/file-attachments",
     "@/components/projects/project-drive-folder",
+    "@/lib/projects/google-drive-picker",
     "@/components/projects/project-settings-dialog",
     "@/components/projects/manager-health-band",
     "@/components/blockers/refresh-health",
@@ -514,7 +549,8 @@
     "@/lib/files/queries",
     "@/components/print/print-manager",
     "@/lib/print/spec-preset-queries",
-    "@/lib/email/draft-store"
+    "@/lib/email/draft-store",
+    "@/lib/guidance/queries"
   ],
   "app/(app)/projects/[slug]/rights/loading.tsx": [
     "@/components/page-skeleton"
@@ -664,6 +700,8 @@
     "lucide-react",
     "@/lib/auth/guards",
     "@/lib/workspace/queries",
+    "@/lib/budget/shipping-estimate",
+    "@/lib/print/estimate",
     "@/components/cockpit",
     "@/components/budget/proposal-budget-builder"
   ],
@@ -805,6 +843,9 @@
     "@/lib/lectio/cloud-eligibility",
     "@/components/lectio/shared-sign-in",
     "@/lib/lectio/protocol/transport"
+  ],
+  "app/(app)/settings/loading.tsx": [
+    "@/components/ui/skeleton"
   ],
   "app/(app)/settings/modules/page.tsx": [
     "@/lib/auth/guards",
@@ -1140,7 +1181,8 @@
   ],
   "app/api/auth/[...all]/route.ts": [
     "better-auth/next-js",
-    "@/lib/auth/auth"
+    "@/lib/auth/auth",
+    "@/lib/projects/google-drive-picker"
   ],
   "app/api/chat/[channelId]/recent/route.ts": [
     "next/server",
@@ -1257,6 +1299,7 @@
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
+    "@/lib/files/document-name",
     "@/lib/ai/usage",
     "@/lib/chat/access",
     "@/lib/r2",
@@ -1392,6 +1435,8 @@
     "@/lib/auth/guards",
     "@/lib/auth/policy",
     "@/lib/projects/queries",
+    "@/lib/workspace/queries",
+    "@/lib/files/document-name",
     "@/lib/budget/quotation-file"
   ],
   "app/api/projects/[slug]/budget/partner-pdf/route.ts": [
@@ -1400,7 +1445,8 @@
     "@/lib/budget/pdf",
     "@/lib/budget/queries",
     "@/lib/projects/queries",
-    "@/lib/workspace/queries"
+    "@/lib/workspace/queries",
+    "@/lib/files/document-name"
   ],
   "app/api/projects/[slug]/budget/partner-quote/route.ts": [
     "drizzle-orm",
@@ -1495,6 +1541,12 @@
     "@/lib/security/request-origin",
     "@/lib/wiki/queries"
   ],
+  "app/api/wiki/media/[id]/download/route.ts": [
+    "next/server",
+    "@/lib/auth/guards",
+    "@/lib/r2",
+    "@/lib/wiki/queries"
+  ],
   "app/api/wiki/media/[id]/image/route.ts": [
     "next/server",
     "@/lib/auth/guards",
@@ -1512,6 +1564,20 @@
     "@/lib/auth/guards",
     "@/lib/r2",
     "@/lib/wiki/queries"
+  ],
+  "app/api/wiki/media/file/upload/route.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "next/server",
+    "zod",
+    "@/lib/auth/guards",
+    "@/lib/auth/policy",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/files/upload-rules",
+    "@/lib/hosted/storage-usage",
+    "@/lib/r2",
+    "@/lib/security/request-origin"
   ],
   "app/api/wiki/media/image/complete/route.ts": [
     "drizzle-orm",
@@ -1573,6 +1639,7 @@
     "@/components/ui/sonner",
     "@/components/pwa/service-worker-register",
     "@/components/pwa/pwa-provider",
+    "@/components/pwa/window-titlebar",
     "@/lib/pwa/apple-startup-images"
   ],
   "app/manifest.ts": [
@@ -1617,8 +1684,8 @@
   ],
   "components/agreements/funding-review.tsx": [
     "react",
-    "@base-ui/react/combobox",
-    "lucide-react",
+    "@/components/ui/checkbox",
+    "@/components/ui/combobox",
     "next/navigation",
     "sonner",
     "@/components/ui/button",
@@ -1637,6 +1704,7 @@
     "@/lib/budget/actions",
     "@/lib/email/draft-actions",
     "@/lib/email/draft-types",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/textarea",
@@ -1649,6 +1717,7 @@
     "next/navigation",
     "sonner",
     "@/lib/agreements/actions",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input"
   ],
@@ -1664,6 +1733,7 @@
     "sonner",
     "@/lib/ai/planner-actions",
     "@/lib/ai/types",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -1885,6 +1955,80 @@
     "@/components/ui/button",
     "@/lib/utils"
   ],
+  "components/book-series/book-series-detail.tsx": [
+    "react",
+    "next/link",
+    "next/navigation",
+    "lucide-react",
+    "sonner",
+    "@/components/cockpit",
+    "@/components/ui/button",
+    "@/components/ui/dialog",
+    "@/components/ui/dropdown-menu",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/components/ui/meter",
+    "@/components/ui/textarea",
+    "@/hooks/use-optimistic-action",
+    "@/lib/budget/reconcile-math",
+    "@/lib/book-series/actions",
+    "@/lib/book-series/model",
+    "@/lib/book-series/queries",
+    "@/lib/dialog-requests",
+    "@/lib/format",
+    "@/lib/projects/print-funding",
+    "./series-book-plan",
+    "./series-transfer-dialog"
+  ],
+  "components/book-series/create-series-dialog.tsx": [
+    "react",
+    "next/navigation",
+    "lucide-react",
+    "sonner",
+    "@/components/ui/button",
+    "@/components/ui/dialog",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/lib/book-series/actions"
+  ],
+  "components/book-series/project-book-series.tsx": [
+    "next/link",
+    "lucide-react",
+    "@/components/book-series/create-series-dialog",
+    "@/components/ui/button",
+    "@/lib/book-series/model",
+    "@/lib/book-series/queries",
+    "@/lib/budget/reconcile-math",
+    "@/lib/format"
+  ],
+  "components/book-series/series-book-plan.tsx": [
+    "react",
+    "@/components/ui/button",
+    "@/components/ui/radio-group",
+    "@/components/ui/checkbox",
+    "@/components/ui/dialog",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/components/ui/searchable-picker",
+    "@/lib/budget/reconcile-math",
+    "@/lib/book-series/actions",
+    "@/lib/book-series/model",
+    "@/lib/book-series/queries"
+  ],
+  "components/book-series/series-transfer-dialog.tsx": [
+    "react",
+    "next/navigation",
+    "sonner",
+    "@/components/ui/button",
+    "@/components/ui/dialog",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/components/ui/textarea",
+    "@/lib/budget/reconcile-math",
+    "@/lib/book-series/actions",
+    "@/lib/book-series/model",
+    "@/lib/book-series/queries"
+  ],
   "components/brand.tsx": [
     "@/lib/utils"
   ],
@@ -1904,6 +2048,16 @@
     "@/components/ui/textarea",
     "@/components/ui/label"
   ],
+  "components/budget/approval-override-controls.tsx": [
+    "react",
+    "next/navigation",
+    "lucide-react",
+    "sonner",
+    "@/lib/budget/approval-actions",
+    "@/components/ui/button",
+    "@/components/ui/label",
+    "@/components/ui/textarea"
+  ],
   "components/budget/budget-approval-panel.tsx": [
     "react",
     "next/navigation",
@@ -1913,7 +2067,9 @@
     "sonner",
     "@/lib/budget/approval-actions",
     "@/components/budget/approval-decision-controls",
+    "@/components/budget/approval-override-controls",
     "@/components/ui/badge",
+    "@/components/ui/collapsible",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/checkbox",
@@ -1963,6 +2119,8 @@
     "@/hooks/use-prop-state",
     "@/hooks/use-settle",
     "@/hooks/use-optimistic-action",
+    "./shipping-estimate-editor",
+    "@/lib/budget/shipping-estimate",
     "./budget-setup-guide",
     "@/components/budget/partner-quote-panel",
     "@/lib/budget/partner-line-state",
@@ -1970,6 +2128,8 @@
     "@/lib/budget/presentation-input"
   ],
   "components/budget/budget-section.test.tsx": [
+    "react",
+    "react-dom/client",
     "react-dom/server",
     "vitest",
     "./budget-section"
@@ -1987,6 +2147,7 @@
     "lucide-react",
     "sonner",
     "@/components/guidance/guided-steps",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -2007,6 +2168,7 @@
     "@/lib/planning/capacity",
     "@/lib/planning/actions",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
     "@/components/ui/dialog",
     "@/lib/utils"
   ],
@@ -2027,6 +2189,18 @@
     "@/components/ui/textarea",
     "@/lib/donations/actions",
     "@/lib/donations/mou-link"
+  ],
+  "components/budget/expected-payment-funding-link.tsx": [
+    "react",
+    "next/navigation",
+    "sonner",
+    "@/components/ui/button",
+    "@/components/ui/radio-group",
+    "@/components/ui/label",
+    "@/components/ui/textarea",
+    "@/lib/donations/actions",
+    "@/lib/donations/mou-link",
+    "@/lib/format"
   ],
   "components/budget/funding-partner-notice.tsx": [
     "react",
@@ -2050,6 +2224,7 @@
     "@/components/ui/dialog",
     "@/components/ui/help-tip",
     "@/components/ui/input",
+    "@/components/ui/radio-group",
     "@/components/ui/label",
     "@/components/ui/textarea",
     "@/hooks/use-prop-state",
@@ -2101,6 +2276,7 @@
     "lucide-react",
     "sonner",
     "@/lib/budget/actions",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -2111,6 +2287,8 @@
     "@/hooks/use-settle",
     "@/components/ui/done-check",
     "@/components/budget/invoice-import-button",
+    "@/components/budget/expected-payment-funding-link",
+    "@/lib/donations/mou-link",
     "@/lib/budget/compute",
     "@/lib/budget/funding-path",
     "@/components/ui/help-tip",
@@ -2126,8 +2304,10 @@
     "react",
     "lucide-react",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
     "@/components/ui/input",
     "@/lib/budget/compute",
+    "@/lib/budget/partner-line-state",
     "@/lib/budget/print-options"
   ],
   "components/budget/partner-quotations-panel.test.tsx": [
@@ -2174,6 +2354,7 @@
     "@/lib/budget/partner-quote-save",
     "@/lib/budget/presentation-input",
     "@/lib/budget/compute",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/help-tip",
@@ -2196,11 +2377,15 @@
     "react",
     "lucide-react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/label",
     "@/components/ui/textarea",
     "@/lib/budget/proposal-actions",
+    "@/lib/budget/compute",
+    "@/lib/budget/shipping-estimate",
+    "./shipping-estimate-editor",
     "@/lib/budget/proposal-builder"
   ],
   "components/budget/proposal-panel.test.tsx": [
@@ -2211,6 +2396,7 @@
   ],
   "components/budget/proposal-panel.tsx": [
     "@/components/files/file-link",
+    "@/lib/files/document-name",
     "@/lib/dialog-requests",
     "react",
     "next/navigation",
@@ -2253,6 +2439,7 @@
     "lucide-react",
     "sonner",
     "@/lib/budget/actions",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -2269,6 +2456,14 @@
     "@/components/ui/button",
     "@/components/ui/card",
     "@/hooks/use-prop-state"
+  ],
+  "components/budget/shipping-estimate-editor.tsx": [
+    "react",
+    "lucide-react",
+    "@/components/ui/button",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/lib/budget/shipping-estimate"
   ],
   "components/chat/channel-list.tsx": [
     "react",
@@ -2370,6 +2565,7 @@
     "@/components/chat/message-pins",
     "@/components/chat/chat-image-gallery",
     "@/components/chat/chat-video",
+    "@/lib/chat/images",
     "@/lib/chat/video",
     "@/lib/files/upload-rules",
     "@/lib/chat/video-client",
@@ -2455,7 +2651,7 @@
     "lucide-react",
     "sonner",
     "@/components/ui/button",
-    "@base-ui/react/menu",
+    "@/components/ui/dropdown-menu",
     "@/components/ui/tooltip",
     "@/components/ui/sheet",
     "./use-message-hold",
@@ -2497,6 +2693,7 @@
   "components/chat/message-reactions.test.tsx": [
     "react",
     "vitest",
+    "@/components/ui/toggle",
     "./message-reactions",
     "@/lib/chat/queries",
     "react"
@@ -2505,6 +2702,7 @@
     "react",
     "lucide-react",
     "@/components/ui/button",
+    "@/components/ui/toggle",
     "@/components/ui/sheet",
     "@/lib/chat/queries",
     "@/lib/chat/reaction-summary",
@@ -2563,13 +2761,14 @@
     "lucide-react",
     "sonner",
     "@/lib/chat/actions",
-    "@/components/ui/button",
+    "@/components/ui/toggle",
     "@/lib/utils"
   ],
   "components/chat/reaction-picker.tsx": [
     "react",
     "next-themes",
     "@/components/ui/button",
+    "@/components/ui/toggle",
     "@/lib/chat/reaction-suggestions",
     "emoji-mart",
     "@emoji-mart/data"
@@ -2674,6 +2873,7 @@
     "@/lib/email/actions",
     "@/lib/imports/match",
     "@/lib/email/queries",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -2832,6 +3032,8 @@
     "@/lib/files/upload-client"
   ],
   "components/donations/donations-workspace.test.tsx": [
+    "react",
+    "react-dom/client",
     "react-dom/server",
     "vitest",
     "@/lib/donations/types",
@@ -2847,11 +3049,15 @@
     "sonner",
     "@/components/ui/badge",
     "@/components/ui/button",
+    "@/components/ui/tabs",
+    "@/components/ui/toggle",
     "@/components/ui/card",
     "@/components/ui/checkbox",
     "@/components/ui/input",
     "@/components/ui/label",
     "@/components/ui/textarea",
+    "./series-allocation-fields",
+    "@/lib/budget/reconcile-math",
     "@/lib/donations/actions",
     "@/lib/donations/exact-match",
     "@/lib/donations/allocation-draft",
@@ -2859,7 +3065,19 @@
     "@/lib/donations/format-actions",
     "@/hooks/use-optimistic-action",
     "@/lib/donations/types",
-    "@/lib/utils"
+    "@/lib/utils",
+    "@/components/ui/searchable-picker"
+  ],
+  "components/donations/series-allocation-fields.tsx": [
+    "lucide-react",
+    "@/components/ui/button",
+    "@/components/ui/checkbox",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/components/ui/searchable-picker",
+    "@/lib/budget/reconcile-math",
+    "@/lib/book-series/model",
+    "@/lib/donations/types"
   ],
   "components/email/email-draft-controls.tsx": [
     "lucide-react",
@@ -2890,6 +3108,8 @@
     "@/lib/episodes/actions",
     "@/lib/episodes/queries",
     "@/lib/episodes/workflow",
+    "@/components/ui/checkbox",
+    "@/components/ui/collapsible",
     "@/components/ui/badge",
     "@/components/ui/button",
     "@/components/ui/card",
@@ -3064,6 +3284,7 @@
   "components/lectio/link-review.tsx": [
     "react",
     "next/link",
+    "@/components/ui/checkbox",
     "@/components/ui/button"
   ],
   "components/lectio/people-settings.tsx": [
@@ -3076,12 +3297,14 @@
     "@/components/ui/dialog",
     "@/components/ui/button",
     "@/components/ui/input",
+    "@/components/ui/radio-group",
     "@/lib/lectio/protocol/project-matches"
   ],
   "components/lectio/project-translation.tsx": [
     "react",
     "next/navigation",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/label",
     "@/lib/lectio/actions",
@@ -3094,6 +3317,7 @@
   "components/lectio/setup-settings.tsx": [
     "react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/label",
     "@/lib/lectio/actions",
@@ -3287,6 +3511,7 @@
     "@/components/correspondence/thread-message-list"
   ],
   "components/print/print-estimate-intake.test.tsx": [
+    "@/components/ui/collapsible",
     "react",
     "react-dom/client",
     "vitest",
@@ -3308,7 +3533,8 @@
     "next/link",
     "next/navigation",
     "lucide-react",
-    "@base-ui/react/combobox",
+    "@/components/ui/combobox",
+    "@/components/ui/collapsible",
     "sonner",
     "@/lib/print/estimate-actions",
     "@/lib/print/estimate-review-actions",
@@ -3320,6 +3546,8 @@
     "@/components/ui/done-check",
     "@/lib/files/upload-client",
     "@/lib/print/estimate-policy",
+    "@/lib/budget/shipping-estimate",
+    "@/lib/print/quote-shipping",
     "@/lib/print/quote-economics",
     "@/lib/print/review-flags",
     "@/lib/dialog-requests",
@@ -3346,6 +3574,8 @@
     "@/lib/print/estimate-policy",
     "@/lib/print/quote-economics",
     "@/lib/email/draft-store",
+    "@/lib/budget/shipping-estimate-queries",
+    "@/lib/budget/shipping-estimate",
     "./print-estimate-panel",
     "@/lib/print/spec-preset-queries"
   ],
@@ -3369,6 +3599,7 @@
     "@/hooks/use-prop-state",
     "@/hooks/use-settle",
     "@/components/ui/done-check",
+    "@/components/ui/collapsible",
     "@/lib/files/queries",
     "@/lib/print/review-flags",
     "@/lib/print/estimate",
@@ -3376,13 +3607,16 @@
     "@/components/ui/card",
     "@/components/ui/button",
     "@/components/ui/checkbox",
+    "@/components/ui/select",
     "@/components/ui/input",
     "@/components/ui/label",
+    "@/components/ui/field",
     "@/components/ui/textarea",
     "@/components/ui/help-tip",
     "@/components/files/file-attachments",
     "@/components/print/print-correspondence-card",
     "@/components/print/quote-comparison",
+    "@/lib/print/wire-payment-review",
     "@/lib/print/quote-economics",
     "@/lib/print/quote-reconciliation",
     "@/lib/print/quote-run-specs",
@@ -3401,6 +3635,7 @@
     "lucide-react",
     "sonner",
     "@/components/guidance/guided-steps",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -3422,6 +3657,7 @@
     "lucide-react",
     "sonner",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
     "@/components/ui/input",
     "@/components/ui/label",
     "@/hooks/use-optimistic-action",
@@ -3463,6 +3699,7 @@
     "@/components/projects/new-project-form",
     "@/components/projects/new-project-guided",
     "@/components/ui/button",
+    "@/components/ui/radio-group",
     "@/components/ui/dialog",
     "@/components/lectio/setup-settings",
     "@/components/lectio/project-match-dialog",
@@ -3521,6 +3758,7 @@
     "sonner",
     "@/lib/projects/task-plan-actions",
     "@/lib/ai/types",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -3563,7 +3801,6 @@
     "next/navigation",
     "lucide-react",
     "sonner",
-    "@/components/tasks/drive-picker",
     "@/lib/projects/drive-actions",
     "@/components/ui/button",
     "@/hooks/use-prop-state"
@@ -3608,6 +3845,13 @@
     "@/components/ui/user-avatar",
     "@/components/ui/label"
   ],
+  "components/projects/project-settings-dialog.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./project-settings-dialog",
+    "./project-title-context"
+  ],
   "components/projects/project-settings-dialog.tsx": [
     "@/lib/dialog-requests",
     "@/lib/actions/result",
@@ -3621,6 +3865,7 @@
     "@/lib/format",
     "@/lib/projects/kinds",
     "@/lib/projects/print-funding",
+    "@/components/badges",
     "@/components/ui/button",
     "@/components/ui/sheet",
     "@/components/ui/input",
@@ -3688,11 +3933,14 @@
     "@/lib/projects/kinds",
     "@/lib/projects/visibility",
     "@/lib/projects/print-funding",
-    "@/lib/projects/book-format"
+    "@/lib/projects/book-format",
+    "@/lib/utils"
   ],
   "components/projects/projects-route-loading.tsx": [
     "next/navigation",
-    "@/components/page-skeleton"
+    "@/components/cockpit",
+    "@/components/page-skeleton",
+    "@/components/ui/skeleton"
   ],
   "components/projects/status-update.tsx": [
     "@/lib/dialog-requests",
@@ -3757,6 +4005,11 @@
     "@/hooks/use-user-active",
     "@/lib/pwa/client-update"
   ],
+  "components/pwa/window-titlebar.tsx": [
+    "react",
+    "next-themes",
+    "@/components/brand"
+  ],
   "components/rights/agreement-chat-sheet.tsx": [
     "@/lib/dialog-requests",
     "react",
@@ -3765,6 +4018,8 @@
     "@/lib/agreement-chat/actions",
     "@/lib/agreement-chat/index-status",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
+    "@/components/ui/toggle",
     "@/components/ui/textarea",
     "@/components/ui/sheet",
     "@/lib/utils",
@@ -3823,12 +4078,14 @@
     "lucide-react",
     "@/lib/rights/actions",
     "@/lib/files/queries",
+    "@/components/ui/checkbox",
     "@/components/ui/badge",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/help-tip",
     "@/components/ui/input",
     "@/components/ui/label",
+    "@/components/ui/radio-group",
     "@/components/ui/textarea",
     "@/components/files/file-attachments",
     "@/components/rights/license-fee-payments",
@@ -3950,7 +4207,8 @@
     "react",
     "next/navigation",
     "sonner",
-    "@/lib/tasks/time-actions"
+    "@/lib/tasks/time-actions",
+    "@/components/ui/checkbox"
   ],
   "components/settings/avatar-crop-dialog.tsx": [
     "react",
@@ -3974,6 +4232,7 @@
     "react",
     "lucide-react",
     "@/components/ui/button",
+    "@/components/ui/toggle",
     "@/components/ui/input",
     "@/components/ui/label",
     "@/lib/projects/kinds",
@@ -4000,6 +4259,7 @@
     "sonner",
     "@/lib/projects/people-actions",
     "@/lib/dialog-requests",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/user-avatar"
   ],
@@ -4060,6 +4320,7 @@
     "lucide-react",
     "sonner",
     "@/lib/email/task-suggestion-actions",
+    "@/components/ui/checkbox",
     "@/components/ui/card"
   ],
   "components/settings/field-errors.tsx": [
@@ -4069,16 +4330,23 @@
     "react",
     "next/navigation",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/guidance/guidance-provider",
     "@/lib/settings/guidance-actions"
+  ],
+  "components/settings/hosted-plan-card.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./hosted-plan-card"
   ],
   "components/settings/hosted-plan-card.tsx": [
     "lucide-react",
     "lucide-react",
     "@/components/ui/card",
-    "@/lib/hosted/storage",
-    "@/lib/utils"
+    "@/components/ui/meter",
+    "@/lib/hosted/storage"
   ],
   "components/settings/invoice-sequence-card.tsx": [
     "lucide-react",
@@ -4100,11 +4368,12 @@
     "react",
     "@/lib/notifications/actions",
     "@/lib/notifications/email-policy",
+    "@/components/ui/checkbox",
     "@/components/ui/card",
     "@/components/ui/input",
     "@/components/ui/label",
-    "@/hooks/use-optimistic-action",
-    "@/lib/utils"
+    "@/components/ui/radio-group",
+    "@/hooks/use-optimistic-action"
   ],
   "components/settings/partners-manager.test.tsx": [
     "react",
@@ -4124,6 +4393,7 @@
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
+    "@/hooks/use-optimistic-action",
     "@/hooks/use-prop-state"
   ],
   "components/settings/profile-form.tsx": [
@@ -4151,6 +4421,7 @@
     "@/components/ui/dialog",
     "@/components/ui/input",
     "@/components/ui/label",
+    "@/hooks/use-optimistic-action",
     "@/hooks/use-prop-state"
   ],
   "components/settings/push-devices.tsx": [
@@ -4171,6 +4442,7 @@
     "@/components/pwa/enable-push-flow",
     "@/components/settings/push-devices",
     "@/components/settings/test-push-button",
+    "@/components/ui/checkbox",
     "@/components/ui/card",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -4258,6 +4530,7 @@
     "react",
     "@/lib/standup/config-actions",
     "@/lib/actions/result",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -4275,6 +4548,7 @@
     "lucide-react",
     "sonner",
     "@/lib/standup/config-actions",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/help-tip",
@@ -4312,6 +4586,7 @@
     "react",
     "lucide-react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -4341,6 +4616,7 @@
     "next/navigation",
     "lucide-react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/badge",
     "@/lib/ai/usage-actions"
   ],
@@ -4380,6 +4656,7 @@
     "next/navigation",
     "lucide-react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/input",
@@ -4418,6 +4695,7 @@
     "react-dom/server",
     "vitest",
     "@/components/guidance/guidance-provider",
+    "@/components/guidance/step-list",
     "@/components/navigation-badges-provider"
   ],
   "components/source-link.tsx": [
@@ -4444,6 +4722,7 @@
     "next/navigation",
     "sonner",
     "@/components/cockpit",
+    "@/components/ui/checkbox",
     "@/components/ui/badge",
     "@/components/ui/button",
     "@/components/email/outgoing-attachment-review",
@@ -4466,6 +4745,7 @@
     "@/lib/budget/actions",
     "@/lib/email/draft-actions",
     "@/lib/sponsorships/queries",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -4477,7 +4757,7 @@
   "components/sponsorships/sponsorship-form.tsx": [
     "react",
     "next/link",
-    "@base-ui/react/combobox",
+    "@/components/ui/combobox",
     "lucide-react",
     "@/components/ui/button",
     "@/components/ui/input",
@@ -4517,10 +4797,12 @@
     "react",
     "next/navigation",
     "lucide-react",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/textarea",
     "@/components/ui/label",
+    "@/components/ui/radio-group",
     "@/components/ui/badge",
     "@/components/ui/skeleton",
     "@/components/ui/tabs",
@@ -4544,6 +4826,7 @@
     "@/lib/tasks/actions",
     "@/lib/tasks/recurring-actions",
     "@/components/tasks/drive-picker",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/dialog",
     "@/components/ui/input",
@@ -4640,7 +4923,6 @@
     "react",
     "next/link",
     "next/navigation",
-    "next/dynamic",
     "lucide-react",
     "motion/react",
     "@/components/motion/motion-provider",
@@ -4659,7 +4941,9 @@
     "@/components/agenda/agenda-view",
     "@/components/badges",
     "@/components/tasks/create-task-dialog",
-    "@/components/ui/skeleton",
+    "@/components/ui/collapsible",
+    "@/components/ui/segmented-control",
+    "@/components/ui/tabs",
     "@/components/tasks/task-complete-button",
     "@/components/tasks/task-detail-dialog",
     "@/components/tasks/task-attachment-shortcut",
@@ -4686,8 +4970,7 @@
     "@/lib/navigation/badges",
     "@/components/tasks/my-work-attention-summary",
     "./pinned-tasks-provider",
-    "@/components/tasks/personal-task-board",
-    "@/components/tasks/personal-task-board"
+    "./personal-task-board"
   ],
   "components/tasks/personal-task-board.tsx": [
     "react",
@@ -4698,6 +4981,7 @@
     "@/lib/tasks/task-source",
     "@/components/badges",
     "@/components/ui/badge",
+    "@/components/ui/segmented-control",
     "@/components/ui/button",
     "@/components/tasks/task-attachment-shortcut",
     "@/components/ui/select",
@@ -4713,6 +4997,7 @@
     "lucide-react",
     "./pinned-tasks-provider",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
     "@/components/ui/input",
     "./task-complete-button",
     "@/lib/tasks/task-source"
@@ -4732,6 +5017,7 @@
     "lucide-react",
     "sonner",
     "@/components/ui/button",
+    "@/components/ui/toggle",
     "@/hooks/use-optimistic-action",
     "@/lib/tasks/pin-actions",
     "@/lib/tasks/actions",
@@ -4823,6 +5109,7 @@
     "@/components/tasks/drive-picker",
     "@/components/tasks/learn-terms",
     "@/components/tasks/task-time-section",
+    "@/components/ui/checkbox",
     "@/components/ui/dialog",
     "@/components/ui/button",
     "@/components/ui/input",
@@ -4841,12 +5128,15 @@
   ],
   "components/tasks/task-search.tsx": [
     "react",
+    "next/link",
     "lucide-react",
     "@/lib/tasks/queries",
     "@/lib/tasks/search-actions",
     "@/lib/tasks/search",
     "@/components/badges",
+    "@/components/tasks/pinned-tasks-provider",
     "@/components/ui/button",
+    "@/components/ui/segmented-control",
     "@/components/ui/input",
     "@/lib/format",
     "@/lib/utils"
@@ -4876,9 +5166,9 @@
     "@/components/tasks/task-detail-dialog",
     "@/components/tasks/create-task-dialog",
     "@/components/ui/button",
+    "@/components/ui/collapsible",
     "@/lib/format",
-    "@/lib/tasks/attention",
-    "@/lib/utils"
+    "@/lib/tasks/attention"
   ],
   "components/team-planning-nav.tsx": [
     "@/components/navigation-link",
@@ -4920,7 +5210,8 @@
     "@/lib/projects/phase-actions",
     "@/lib/timeline/scale",
     "@/lib/utils",
-    "@/hooks/use-prop-state"
+    "@/hooks/use-prop-state",
+    "@/components/ui/checkbox"
   ],
   "components/timeline/timeline.tsx": [
     "next/link",
@@ -4929,6 +5220,9 @@
   "components/topbar.tsx": [
     "react",
     "next/link",
+    "next/navigation",
+    "@/components/assistant/assistant-shortcut",
+    "@/lib/assistant/launcher",
     "lucide-react",
     "@/components/ui/user-avatar",
     "@/components/presence/presence-menu",
@@ -4946,6 +5240,13 @@
     "@/components/navigation-badges-provider",
     "@/components/tasks/pinned-tasks-provider"
   ],
+  "components/ui/app-dialogs.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./app-dialogs",
+    "@/lib/dialog-requests"
+  ],
   "components/ui/app-dialogs.tsx": [
     "react",
     "next/navigation",
@@ -4957,33 +5258,30 @@
   ],
   "components/ui/attachment.tsx": [
     "react",
-    "@base-ui/react/merge-props",
-    "@base-ui/react/use-render",
+    "@ui-sdk/react/primitive",
     "class-variance-authority",
     "@/components/ui/button",
     "@/lib/utils"
   ],
   "components/ui/avatar.tsx": [
-    "react",
-    "@base-ui/react/avatar",
+    "@ui-sdk/react/avatar",
     "@/lib/utils"
   ],
   "components/ui/badge.tsx": [
-    "@base-ui/react/merge-props",
-    "@base-ui/react/use-render",
+    "@ui-sdk/react/primitive",
     "class-variance-authority",
     "@/lib/utils"
   ],
   "components/ui/bubble.tsx": [
     "react",
-    "@base-ui/react/merge-props",
-    "@base-ui/react/use-render",
+    "@ui-sdk/react/primitive",
     "class-variance-authority",
     "@/lib/utils"
   ],
   "components/ui/button.tsx": [
-    "@base-ui/react/button",
+    "@ui-sdk/react/button",
     "class-variance-authority",
+    "react",
     "@/lib/utils"
   ],
   "components/ui/card.tsx": [
@@ -4991,32 +5289,76 @@
     "@/lib/utils"
   ],
   "components/ui/checkbox.tsx": [
-    "@base-ui/react/checkbox",
+    "@ui-sdk/react/checkbox",
     "@/lib/utils",
     "lucide-react"
   ],
+  "components/ui/collapsible.tsx": [
+    "@ui-sdk/react/collapsible",
+    "react",
+    "@/lib/utils"
+  ],
+  "components/ui/combobox.tsx": [
+    "react",
+    "@ui-sdk/react/combobox",
+    "lucide-react",
+    "@/lib/utils"
+  ],
+  "components/ui/controls.test.tsx": [
+    "@ui-sdk/react/dialog",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./button",
+    "./checkbox",
+    "./field",
+    "./input",
+    "./label",
+    "./switch"
+  ],
   "components/ui/dialog.tsx": [
     "react",
-    "@base-ui/react/dialog",
+    "@ui-sdk/react/dialog",
     "@/lib/utils",
+    "@/lib/pwa/app-viewport",
     "@/components/ui/button",
     "lucide-react"
+  ],
+  "components/ui/disclosure-controls.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./button",
+    "./collapsible",
+    "./segmented-control",
+    "./toggle"
   ],
   "components/ui/done-check.tsx": [
     "@/lib/utils"
   ],
   "components/ui/dropdown-menu.tsx": [
     "react",
-    "@base-ui/react/menu",
-    "@/lib/utils",
-    "lucide-react"
+    "@ui-sdk/react/menu",
+    "lucide-react",
+    "@/lib/utils"
   ],
   "components/ui/field.tsx": [
-    "react",
+    "@ui-sdk/react/field",
     "class-variance-authority",
     "@/lib/utils",
-    "@/components/ui/label",
     "@/components/ui/separator"
+  ],
+  "components/ui/file-input.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./button",
+    "./file-input"
+  ],
+  "components/ui/file-input.tsx": [
+    "@ui-sdk/react/file-input"
   ],
   "components/ui/form.tsx": [
     "react",
@@ -5032,18 +5374,27 @@
     "@/lib/utils"
   ],
   "components/ui/input.tsx": [
-    "react",
-    "@base-ui/react/input",
+    "@ui-sdk/react/input",
     "@/lib/utils"
   ],
   "components/ui/label.tsx": [
-    "react",
+    "@ui-sdk/react/label",
     "@/lib/utils"
+  ],
+  "components/ui/list-controls.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./button",
+    "./dialog",
+    "./dropdown-menu",
+    "./field",
+    "./searchable-picker",
+    "./select"
   ],
   "components/ui/marker.tsx": [
     "react",
-    "@base-ui/react/merge-props",
-    "@base-ui/react/use-render",
+    "@ui-sdk/react/primitive",
     "class-variance-authority",
     "@/lib/utils"
   ],
@@ -5058,37 +5409,71 @@
     "react",
     "@/lib/utils"
   ],
+  "components/ui/meter.tsx": [
+    "react",
+    "@ui-sdk/react/meter",
+    "@/lib/utils"
+  ],
+  "components/ui/overlays.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./dialog",
+    "./help-tip",
+    "./sheet"
+  ],
   "components/ui/popover.tsx": [
     "react",
-    "@base-ui/react/popover",
+    "@ui-sdk/react/popover",
+    "@/lib/utils"
+  ],
+  "components/ui/radio-group.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./field",
+    "./radio-group"
+  ],
+  "components/ui/radio-group.tsx": [
+    "@ui-sdk/react/radio",
     "@/lib/utils"
   ],
   "components/ui/scroll-area.tsx": [
+    "@ui-sdk/react/scroll-area",
     "react",
-    "@base-ui/react/scroll-area",
+    "@/lib/utils"
+  ],
+  "components/ui/searchable-picker.tsx": [
+    "@/components/ui/combobox",
+    "@/components/ui/input"
+  ],
+  "components/ui/segmented-control.tsx": [
+    "@ui-sdk/react/segmented-control",
+    "react",
     "@/lib/utils"
   ],
   "components/ui/select.tsx": [
     "react",
-    "@base-ui/react/select",
+    "@ui-sdk/react/select",
     "@/lib/utils",
     "lucide-react"
   ],
   "components/ui/separator.tsx": [
-    "@base-ui/react/separator",
+    "@ui-sdk/react/separator",
     "@/lib/utils"
   ],
   "components/ui/sheet.tsx": [
     "react",
-    "@base-ui/react/dialog",
+    "@ui-sdk/react/dialog",
     "@/lib/utils",
     "@/components/ui/button",
+    "@/components/ui/dialog",
     "lucide-react"
   ],
   "components/ui/sidebar.tsx": [
     "react",
-    "@base-ui/react/merge-props",
-    "@base-ui/react/use-render",
+    "@ui-sdk/react/primitive",
     "class-variance-authority",
     "@/hooks/use-mobile",
     "@/lib/utils",
@@ -5114,7 +5499,7 @@
     "@/lib/utils"
   ],
   "components/ui/switch.tsx": [
-    "@base-ui/react/switch",
+    "@ui-sdk/react/switch",
     "@/lib/utils"
   ],
   "components/ui/table.tsx": [
@@ -5122,16 +5507,25 @@
     "@/lib/utils"
   ],
   "components/ui/tabs.tsx": [
-    "@base-ui/react/tabs",
+    "@ui-sdk/react/tabs",
+    "react",
     "class-variance-authority",
     "@/lib/utils"
   ],
   "components/ui/textarea.tsx": [
+    "@ui-sdk/react/textarea",
+    "@/lib/utils"
+  ],
+  "components/ui/toggle.tsx": [
+    "@ui-sdk/react/toggle",
+    "class-variance-authority",
     "react",
+    "@/components/ui/button",
     "@/lib/utils"
   ],
   "components/ui/tooltip.tsx": [
-    "@base-ui/react/tooltip",
+    "react",
+    "@ui-sdk/react/tooltip",
     "@/lib/utils"
   ],
   "components/ui/user-avatar.tsx": [
@@ -5152,6 +5546,11 @@
     "@/lib/utils",
     "./wiki-private-video"
   ],
+  "components/wiki/wiki-editor-extensions.test.tsx": [
+    "vitest",
+    "@tiptap/core",
+    "./wiki-editor-extensions"
+  ],
   "components/wiki/wiki-editor-extensions.ts": [
     "@tiptap/core",
     "@tiptap/extension-placeholder",
@@ -5159,6 +5558,7 @@
     "@tiptap/extension-task-list",
     "@tiptap/starter-kit",
     "@tiptap/react",
+    "./wiki-video-node-view",
     "./wiki-external-embed-node-view"
   ],
   "components/wiki/wiki-editor.tsx": [
@@ -5169,6 +5569,8 @@
     "next/navigation",
     "sonner",
     "@/components/ui/button",
+    "@/components/ui/file-input",
+    "@/components/ui/toggle",
     "@/components/ui/dialog",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -5176,7 +5578,7 @@
     "@/lib/db/schema",
     "@/lib/wiki/actions",
     "@/lib/wiki/content",
-    "@/lib/wiki/video-client",
+    "@/lib/wiki/upload-client",
     "./wiki-external-embed-node-view",
     "./wiki-editor-extensions",
     "./wiki-revision-history"
@@ -5208,15 +5610,21 @@
     "@/hooks/use-optimistic-action",
     "@/lib/wiki/actions"
   ],
+  "components/wiki/wiki-video-node-view.tsx": [
+    "@tiptap/react",
+    "./wiki-private-video"
+  ],
   "components/wiki/wiki-workspace.tsx": [
     "react",
     "next/link",
     "next/navigation",
     "lucide-react",
     "sonner",
+    "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/dialog",
     "@/components/ui/input",
+    "@/components/ui/dropdown-menu",
     "@/components/ui/label",
     "@/components/ui/sheet",
     "@/components/ui/textarea",
@@ -5260,7 +5668,8 @@
   ],
   "hooks/use-conversation-viewport.ts": [
     "react",
-    "@/lib/chat/conversation"
+    "@/lib/chat/conversation",
+    "@/lib/pwa/app-viewport"
   ],
   "hooks/use-mobile.ts": [
     "react"
@@ -6009,6 +6418,7 @@
     "drizzle-orm",
     "@/lib/after-response",
     "@/lib/db",
+    "@/lib/book-series/queries",
     "@/lib/db/schema",
     "@/lib/budget/compute",
     "@/lib/notifications",
@@ -6027,6 +6437,53 @@
     "@/lib/db/schema",
     "@/lib/projects/queries"
   ],
+  "lib/book-series/actions.ts": [
+    "drizzle-orm",
+    "next/cache",
+    "zod",
+    "@/lib/agenda/queries",
+    "@/lib/auth/guards",
+    "@/lib/budget/reconcile-math",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/projects/print-funding",
+    "@/lib/workspace/queries",
+    "./ledger",
+    "./model"
+  ],
+  "lib/book-series/donation-posting.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "zod",
+    "@/lib/budget/reconcile-math",
+    "@/lib/db/schema",
+    "./ledger",
+    "./model"
+  ],
+  "lib/book-series/ledger.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "next/cache",
+    "@/lib/budget/reconcile-math",
+    "@/lib/db",
+    "@/lib/db/schema"
+  ],
+  "lib/book-series/model.test.ts": [
+    "vitest",
+    "./model"
+  ],
+  "lib/book-series/model.ts": [
+    "@/lib/budget/reconcile-math"
+  ],
+  "lib/book-series/queries.ts": [
+    "drizzle-orm",
+    "@/lib/auth/guards",
+    "@/lib/budget/reconcile-math",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/workspace/queries",
+    "./model"
+  ],
   "lib/budget/actions.ts": [
     "crypto",
     "next/cache",
@@ -6041,6 +6498,8 @@
     "@/lib/budget/royalty-recurring",
     "@/lib/budget/compute",
     "@/lib/budget/queries",
+    "@/lib/projects/print-funding",
+    "./shipping-estimate",
     "@/lib/budget/print-options",
     "@/lib/episodes/queries",
     "@/lib/activity/log",
@@ -6061,7 +6520,8 @@
     "@/lib/r2",
     "@/lib/gmail",
     "@/lib/email/draft-store",
-    "@/lib/partners/find-or-create"
+    "@/lib/partners/find-or-create",
+    "@/lib/files/document-name"
   ],
   "lib/budget/allocated-export-route.test.ts": [
     "vitest",
@@ -6224,7 +6684,8 @@
     "node:fs",
     "@typescript/typescript6",
     "vitest",
-    "zod"
+    "zod",
+    "@/lib/files/document-name"
   ],
   "lib/budget/line-invoice-actions.test.ts": [
     "vitest",
@@ -6256,6 +6717,11 @@
     "./mou-payments"
   ],
   "lib/budget/mou-payments.ts": [],
+  "lib/budget/partner-invoice-refresh.test.ts": [
+    "node:fs",
+    "@typescript/typescript6",
+    "vitest"
+  ],
   "lib/budget/partner-line-state.test.ts": [
     "vitest",
     "@/lib/actions/optimistic-machine",
@@ -6365,7 +6831,8 @@
     "node:fs",
     "@typescript/typescript6",
     "vitest",
-    "zod"
+    "zod",
+    "@/lib/files/document-name"
   ],
   "lib/budget/payment-percentage.test.ts": [
     "vitest",
@@ -6413,6 +6880,7 @@
     "@/lib/slug",
     "@/lib/workspace/queries",
     "./compute",
+    "./shipping-estimate",
     "./proposal-builder"
   ],
   "lib/budget/proposal-builder.test.ts": [
@@ -6421,13 +6889,19 @@
   ],
   "lib/budget/proposal-builder.ts": [
     "zod",
-    "./compute"
+    "./compute",
+    "./shipping-estimate"
   ],
   "lib/budget/queries.ts": [
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/workspace/queries",
+    "@/lib/projects/print-funding",
+    "@/lib/print/queries",
+    "@/lib/print/quote-shipping",
+    "./shipping-estimate",
+    "./shipping-estimate-queries",
     "@/lib/print/quote-economics",
     "./print-options"
   ],
@@ -6447,6 +6921,7 @@
   "lib/budget/reconcile.ts": [
     "drizzle-orm",
     "@/lib/db",
+    "@/lib/book-series/queries",
     "@/lib/db/schema",
     "./reconcile-math"
   ],
@@ -6490,6 +6965,21 @@
     "zod",
     "./compute",
     "./proposal-builder"
+  ],
+  "lib/budget/shipping-estimate-queries.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/print/estimate",
+    "@/lib/print/estimate-policy",
+    "./shipping-estimate"
+  ],
+  "lib/budget/shipping-estimate.test.ts": [
+    "vitest",
+    "./shipping-estimate"
+  ],
+  "lib/budget/shipping-estimate.ts": [
+    "zod"
   ],
   "lib/budget/steps.test.ts": [
     "vitest",
@@ -7030,6 +7520,14 @@
     "./projects",
     "./enums"
   ],
+  "lib/db/schema/book-series.ts": [
+    "drizzle-orm",
+    "drizzle-orm/pg-core",
+    "drizzle-orm/pg-core",
+    "./auth",
+    "./donations",
+    "./projects"
+  ],
   "lib/db/schema/budget.ts": [
     "drizzle-orm/pg-core",
     "drizzle-orm",
@@ -7152,6 +7650,7 @@
     "./wiki",
     "./agreement-chat",
     "./donations",
+    "./book-series",
     "./hosted",
     "./sponsorships",
     "./lectio",
@@ -7198,6 +7697,7 @@
     "./email",
     "./files",
     "./projects",
+    "@/lib/print/quote-shipping",
     "@/lib/print/review-flags"
   ],
   "lib/db/schema/project-surface-notes.ts": [
@@ -7371,6 +7871,8 @@
     "@/lib/agreements/readiness",
     "@/lib/agreements/readiness-engine",
     "@/lib/auth/guards",
+    "@/lib/book-series/donation-posting",
+    "@/lib/book-series/ledger",
     "@/lib/db",
     "@/lib/db/schema",
     "./csv",
@@ -7508,6 +8010,7 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/workspace/queries",
+    "@/lib/book-series/model",
     "./match",
     "./invoice-match",
     "./types"
@@ -8067,6 +8570,11 @@
     "./target-access"
   ],
   "lib/files/crop-image.ts": [],
+  "lib/files/document-name.test.ts": [
+    "vitest",
+    "./document-name"
+  ],
+  "lib/files/document-name.ts": [],
   "lib/files/download.test.ts": [
     "vitest",
     "@/app/api/files/[id]/download/route"
@@ -8263,6 +8771,7 @@
   ],
   "lib/guidance/queries.ts": [
     "drizzle-orm",
+    "react",
     "@/lib/db",
     "@/lib/db/schema"
   ],
@@ -9182,7 +9691,8 @@
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
-    "./find-or-create"
+    "./find-or-create",
+    "@/lib/budget/actions"
   ],
   "lib/partners/find-or-create.ts": [
     "drizzle-orm",
@@ -9244,6 +9754,7 @@
     "./actions"
   ],
   "lib/print/actions.ts": [
+    "node:crypto",
     "@/lib/notifications",
     "@/lib/print/payment-task-copy",
     "@/lib/print/wire-payment-review",
@@ -9293,6 +9804,8 @@
     "@/lib/db/schema",
     "@/lib/print/estimate-policy",
     "@/lib/print/quote-economics",
+    "@/lib/budget/shipping-estimate",
+    "./quote-shipping",
     "@/lib/budget/approval-service"
   ],
   "lib/print/cross-check.test.ts": [
@@ -9424,7 +9937,13 @@
     "./quote-economics",
     "@/lib/activity/log",
     "@/lib/budget/actions",
-    "@/lib/budget/queries"
+    "@/lib/budget/queries",
+    "@/lib/budget/shipping-estimate-queries",
+    "@/lib/budget/shipping-estimate",
+    "@/lib/workspace/queries",
+    "@/lib/projects/print-funding",
+    "./queries",
+    "./quote-shipping"
   ],
   "lib/print/estimate-send.test.ts": [
     "vitest",
@@ -9479,6 +9998,12 @@
     "./finance-attachment"
   ],
   "lib/print/finance-attachment.ts": [],
+  "lib/print/full-wire-request.test.ts": [
+    "drizzle-orm/pg-core",
+    "drizzle-orm",
+    "vitest",
+    "./actions"
+  ],
   "lib/print/history-queries.ts": [
     "drizzle-orm",
     "@/lib/db",
@@ -9537,6 +10062,10 @@
   "lib/print/quote-run-specs.ts": [
     "@/lib/print/estimate"
   ],
+  "lib/print/quote-shipping.ts": [
+    "zod",
+    "@/lib/budget/shipping-estimate"
+  ],
   "lib/print/review-flags.ts": [],
   "lib/print/run-status.ts": [
     "drizzle-orm",
@@ -9586,13 +10115,13 @@
   ],
   "lib/print/wire-payment-review.ts": [],
   "lib/projects/actions.ts": [
-    "next/navigation",
     "next/cache",
     "drizzle-orm",
     "zod",
     "@/lib/auth/guards",
     "@/lib/auth/project-access",
     "@/lib/activity/log",
+    "@/lib/logger",
     "@/lib/blockers/engine",
     "@/lib/budget/actions",
     "@/lib/db",
@@ -9601,6 +10130,7 @@
     "@/lib/slug",
     "./create",
     "@/lib/db/schema",
+    "@/lib/db/schema/book-series",
     "@/lib/workspace/modules",
     "@/lib/lectio/protocol/profile",
     "@/lib/lectio/create-project",
@@ -9699,7 +10229,8 @@
     "zod",
     "@/lib/auth/project-access",
     "@/lib/db",
-    "@/lib/db/schema"
+    "@/lib/db/schema",
+    "./google-drive-picker"
   ],
   "lib/projects/funding-overview-queries.test.ts": [
     "vitest",
@@ -9711,7 +10242,8 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/workspace/queries",
-    "./funding-overview"
+    "./funding-overview",
+    "@/lib/book-series/queries"
   ],
   "lib/projects/funding-overview.test.ts": [
     "vitest",
@@ -9730,6 +10262,24 @@
     "@/lib/db/schema",
     "@/lib/proposals/queries",
     "./print-funding"
+  ],
+  "lib/projects/google-drive-picker.test.ts": [
+    "node:crypto",
+    "vitest",
+    "./google-drive-picker"
+  ],
+  "lib/projects/google-drive-picker.ts": [
+    "node:crypto",
+    "next/cache",
+    "drizzle-orm",
+    "openid-client",
+    "zod",
+    "@/lib/auth/auth",
+    "@/lib/auth/guards",
+    "@/lib/auth/project-access",
+    "@/lib/crypto/secret-box",
+    "@/lib/db",
+    "@/lib/db/schema"
   ],
   "lib/projects/kinds.ts": [],
   "lib/projects/lectio-creation.test.ts": [
@@ -9953,6 +10503,7 @@
     "./actions"
   ],
   "lib/proposals/actions.ts": [
+    "@/lib/files/document-name",
     "crypto",
     "next/cache",
     "drizzle-orm",
@@ -10036,6 +10587,7 @@
   "lib/push/subscription.ts": [
     "zod"
   ],
+  "lib/pwa/app-viewport.ts": [],
   "lib/pwa/apple-startup-images.ts": [
     "./apple-startup-devices.json"
   ],
@@ -10071,6 +10623,7 @@
     "@aws-sdk/s3-request-presigner",
     "@/lib/ai/usage",
     "@/lib/r2/config",
+    "@/lib/files/document-name",
     "@/lib/files/upload-rules"
   ],
   "lib/recurring/schedule.test.ts": [
@@ -10085,7 +10638,8 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/projects/queries",
-    "@/lib/forecast/queries"
+    "@/lib/forecast/queries",
+    "@/lib/book-series/queries"
   ],
   "lib/rights/actions.ts": [
     "next/cache",
@@ -10237,6 +10791,7 @@
     "./actions"
   ],
   "lib/sponsorships/actions.ts": [
+    "@/lib/files/document-name",
     "node:crypto",
     "next/cache",
     "drizzle-orm",
@@ -10291,7 +10846,8 @@
     "@/lib/auth/guards",
     "@/lib/workspace/module-guard",
     "@/lib/db/schema",
-    "@/lib/email/draft-store"
+    "@/lib/email/draft-store",
+    "@/lib/files/document-name"
   ],
   "lib/standup/config-actions.ts": [
     "next/navigation",
@@ -10733,6 +11289,11 @@
     "zod",
     "@/lib/db/schema/wiki"
   ],
+  "lib/wiki/file-upload.test.ts": [
+    "vitest",
+    "../../app/api/wiki/media/file/upload/route",
+    "../../app/api/wiki/media/[id]/download/route"
+  ],
   "lib/wiki/queries.ts": [
     "drizzle-orm",
     "@/lib/auth/policy",
@@ -10754,6 +11315,12 @@
     "@/lib/db",
     "@/lib/db/schema",
     "./search-chunks"
+  ],
+  "lib/wiki/upload-client.ts": [
+    "@/lib/db/schema/wiki",
+    "@/lib/files/upload-rules",
+    "./video-client",
+    "./video"
   ],
   "lib/wiki/video-client.ts": [
     "./video"
@@ -10794,6 +11361,7 @@
   ],
   "lib/workspace/invoice-issuer.test.ts": [
     "vitest",
+    "drizzle-orm/pg-core",
     "./queries"
   ],
   "lib/workspace/module-guard.ts": [

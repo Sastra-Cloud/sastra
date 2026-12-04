@@ -1,16 +1,18 @@
 // @vitest-environment happy-dom
+import "@/test/ui-sdk-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), generate: vi.fn(), refresh: vi.fn(), confirm: vi.fn(), voidInvoice: vi.fn() }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), generate: vi.fn(), refresh: vi.fn(), confirm: vi.fn(), voidInvoice: vi.fn(), matchFunding: vi.fn(), markPaid: vi.fn() }));
 vi.mock("@/lib/dialog-requests", () => ({ confirmDialog: mocks.confirm }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("@/lib/budget/actions", () => ({
   addPayment: vi.fn(), deletePayment: vi.fn(), generateMouInvoice: mocks.generate,
-  updatePayment: mocks.update, markPaymentPaid: vi.fn(), markPaymentUnpaid: vi.fn(),
+  updatePayment: mocks.update, markPaymentPaid: mocks.markPaid, markPaymentUnpaid: vi.fn(),
   requestMouInvoice: vi.fn(), splitFundingIntoTwoPayments: vi.fn(), sendInvoiceEmail: vi.fn(), voidMouInvoice: mocks.voidInvoice,
 }));
+vi.mock("@/lib/donations/actions", () => ({ confirmDonationMouPaymentMatch: mocks.matchFunding }));
 vi.mock("./invoice-import-button", () => ({ InvoiceImportButton: () => null }));
 vi.mock("@/lib/email/draft-actions", () => ({ discardEmailDraft: vi.fn(), saveEmailDraft: vi.fn() }));
 import { MouPayments, type Payment } from "./mou-payments";
@@ -40,6 +42,80 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => { await act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+
+const postedFunding = {
+  receiptId: "receipt", allocationId: "allocation", amount: "1818.00", currency: "USD",
+  source: "Funding partner", receivedDate: "2026-11-01", availableAmount: "1636.20",
+  paymentIds: ["signing", "completion"],
+};
+const matchingPayments = [
+  { ...payment, id: "signing", amount: "1818.00", trigger: "on_signing", notes: "First installment" },
+  { ...payment, id: "completion", amount: "1818.00", trigger: "on_completion", notes: "Final installment" },
+];
+
+it("requires a choice when several recorded donations match the expected amount", async () => {
+  await act(() => root.render(<MouPayments {...props} payments={[matchingPayments[0]]} receivedFunding={[
+    postedFunding, { ...postedFunding, receiptId: "other-receipt", allocationId: "other-allocation", source: "Another partner" },
+  ]} />));
+  await act(() => button("Link received funding").click());
+  const choices = [...container.querySelectorAll('[role="radio"]')];
+  expect(choices.map(choice => choice.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+  expect(button("Link and mark received").disabled).toBe(true);
+  expect(mocks.matchFunding).not.toHaveBeenCalled();
+  await act(() => button("Record a separate payment").click());
+  expect(container.querySelector('input[type="date"]')).not.toBeNull();
+  expect(mocks.markPaid).not.toHaveBeenCalled();
+});
+
+// Prevent double-counting an imported donation when two equal installments are open.
+it("links existing funding to the chosen installment, waits for confirmation, and removes the funding from other matches", async () => {
+  let finish!: (result: object) => void;
+  mocks.matchFunding.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  await act(() => root.render(<MouPayments {...props} payments={matchingPayments} receivedFunding={[postedFunding]} />));
+  expect(mocks.matchFunding).not.toHaveBeenCalled();
+  const finalRow = container.querySelector('#mou-payment-completion')!;
+  await act(() => [...finalRow.querySelectorAll('button')].find(node => node.textContent?.trim() === 'Mark received')!.click());
+  expect(container.textContent).toContain("other expected payments too");
+  expect(container.textContent).toContain("1,636.20");
+  expect(container.querySelector('input[type="date"]')).toBeNull();
+  await act(() => { button("Link and mark received").click(); button("Link and mark received").click(); });
+  expect(mocks.matchFunding).toHaveBeenCalledOnce();
+  expect(mocks.matchFunding).toHaveBeenCalledWith(expect.objectContaining({
+    allocationId: "allocation", paymentId: "completion", expectedPaymentAmount: 1818, expectedReceiptAmount: 1818,
+  }));
+  expect(button("Linking funding…").disabled).toBe(true);
+  expect(container.querySelector('#mou-payment-completion')?.textContent).not.toContain("Linked from Donations");
+  expect(mocks.markPaid).not.toHaveBeenCalled();
+  expect(mocks.generate).not.toHaveBeenCalled();
+  await act(() => finish({}));
+  expect(container.querySelector('#mou-payment-completion')?.textContent).toContain("Linked from Donations");
+  expect(container.querySelector('#mou-payment-signing')?.textContent).not.toContain("Linked from Donations");
+  expect(container.textContent).not.toContain("Link received funding");
+  expect(mocks.refresh).toHaveBeenCalled();
+});
+
+// A failed link must leave the installment unpaid and preserve a reviewed discrepancy for retry.
+it("requires a difference reason and preserves the reviewed link after failure", async () => {
+  mocks.matchFunding.mockResolvedValue({ error: "Could not save. Try again." });
+  await act(() => root.render(<MouPayments {...props} payments={[matchingPayments[0]]}
+    receivedFunding={[{ ...postedFunding, amount: "1800.00", paymentIds: ["signing"] }]} />));
+  await act(() => button("Link received funding").click());
+  expect(button("Link and mark received").disabled).toBe(true);
+  await act(() => container.querySelector<HTMLButtonElement>('[role="radio"]')!.click());
+  expect(button("Link and mark received").disabled).toBe(true);
+  const reason = container.querySelector('textarea')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reason, "Partner confirmed this is the full amount.");
+    reason.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => button("Link and mark received").click());
+  expect(mocks.matchFunding).toHaveBeenCalledWith(expect.objectContaining({ differenceReason: reason.value }));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Could not save");
+  expect(container.querySelector('textarea')?.value).toBe("Partner confirmed this is the full amount.");
+  expect(button("Link and mark received").disabled).toBe(false);
+  expect(container.textContent).not.toContain("Linked from Donations");
+  expect(mocks.markPaid).not.toHaveBeenCalled();
+});
 
 it("prefills the percentage, saves the reviewed amount before generation, and prevents duplicate submissions", async () => {
   let save!: (value: object) => void;
@@ -108,9 +184,9 @@ it("keeps the full unpaid payment editor available and saves its dates and invoi
   mocks.update.mockImplementation(() => new Promise((yes) => { resolve = yes; }));
   await act(() => root.render(<MouPayments {...props} payments={[invoicePayment]} />));
   await act(() => button("Review & send").click());
-  const reviewed = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const reviewed = container.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
   await act(() => reviewed.click());
-  expect(reviewed.checked).toBe(true);
+  expect(reviewed.getAttribute("aria-checked")).toBe("true");
   await act(() => button("Edit payment").click());
   const input = container.querySelector<HTMLTextAreaElement>('textarea[id$="-description"]')!;
   expect(input.value).toBe("Original description\nCovered work");
@@ -139,7 +215,7 @@ it("keeps the full unpaid payment editor available and saves its dates and invoi
   await act(() => resolve({ invoice: { invoiceId, invoiceNumber: "00270", description: "Translation and audiobook production",
     file: { id: "new-file", originalName: "invoice-00270.pdf", mimeType: "application/pdf", sizeBytes: 150 } } }));
   expect(container.querySelector('textarea[id$="-description"]')).toBeNull();
-  expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+  expect(container.querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("false");
   expect(mocks.refresh).toHaveBeenCalled();
 });
 

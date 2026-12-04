@@ -12,6 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
+    display_override: ["window-controls-overlay", "standalone"],
     // Match the light-theme viewport themeColor in app/layout.tsx so the PWA
     // splash/status chrome matches the app background (no dark manifest variant).
     background_color: "#fbfaf6",

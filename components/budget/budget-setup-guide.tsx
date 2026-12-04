@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { GuidedSteps, type GuidedStep } from "@/components/guidance/guided-steps";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -280,12 +281,10 @@ export function BudgetSetupGuide({
                   className={`grid min-w-0 gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[minmax(10rem,1fr)_7rem_7rem_6.5rem] sm:items-center ${line.included ? "" : "bg-muted/20"}`}
                 >
                   <div className="min-w-0">
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium sm:min-h-9">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0"
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium sm:min-h-9 pointer-coarse:min-h-11">
+                      <Checkbox
                         checked={line.included}
-                        onChange={(event) => changeLine(line.key, { included: event.target.checked })}
+                        onCheckedChange={(checked) => changeLine(line.key, { included: checked })}
                       />
                       <span className="break-words">
                         {line.category === "custom" ? "Custom cost" : line.label}

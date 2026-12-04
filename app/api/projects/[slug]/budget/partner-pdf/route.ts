@@ -5,6 +5,7 @@ import { buildPerCopyQuotationPdf } from "@/lib/budget/pdf";
 import { getBudgetData } from "@/lib/budget/queries";
 import { getProjectHeader } from "@/lib/projects/queries";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { fileContentDisposition, generatedDocumentFilename } from "@/lib/files/document-name";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export async function GET(
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `${disposition}; filename="${slug}-partner-quotation.pdf"`,
+      "Content-Disposition": fileContentDisposition(generatedDocumentFilename(workspace, `${slug}-partner-quotation`, "pdf"), disposition),
       "Cache-Control": "no-store",
     },
   });

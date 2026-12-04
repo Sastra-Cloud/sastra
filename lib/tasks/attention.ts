@@ -37,7 +37,7 @@ function addBusinessDays(dateIso: string, count: number): string {
 
 export function printPaymentFollowUp(task: PaymentTaskTiming, todayIso: string, timeZone = "UTC"):
   { state: "waiting" | "due"; date: string } | null {
-  if (task.printPaymentStatus !== "requested") return null;
+  if (task.printPaymentStatus !== "requested" && task.printPaymentStatus !== "sent") return null;
   if (!task.printWireRequestedAt) return { state: "due", date: todayIso };
   const requestedDate = formatInTimeZone(new Date(task.printWireRequestedAt), timeZone, "yyyy-MM-dd");
   const dates = [

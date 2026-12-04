@@ -11,6 +11,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { recordR2Operation } from "@/lib/ai/usage";
 import { resolveStorageConfig, type StorageConfig } from "@/lib/r2/config";
+import { fileContentDisposition } from "@/lib/files/document-name";
 
 // Upload rules live in a browser-safe module so composers can check a file
 // when it is chosen; they are re-exported here for server callers.
@@ -99,7 +100,7 @@ export async function presignGet(
       Bucket: bucket(),
       Key: key,
       ResponseContentDisposition: downloadName
-        ? `attachment; filename="${downloadName.replace(/"/g, "")}"`
+        ? fileContentDisposition(downloadName)
         : undefined,
     }),
     { expiresIn }

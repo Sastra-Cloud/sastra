@@ -41,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { HelpTip } from "@/components/ui/help-tip";
 import { FileAttachments } from "@/components/files/file-attachments";
 import { ProjectDriveFolder } from "@/components/projects/project-drive-folder";
+import { isProjectDrivePickerConfigured } from "@/lib/projects/google-drive-picker";
 import { ProjectSettingsDialog } from "@/components/projects/project-settings-dialog";
 import { ManagerHealthBand } from "@/components/projects/manager-health-band";
 import { RefreshHealthButton } from "@/components/blockers/refresh-health";
@@ -132,10 +133,13 @@ export default async function ProjectOverviewPage({
     settings?: string | string[];
     focus?: string | string[];
     created?: string | string[];
+    driveFolder?: string | string[];
   }>;
 }) {
   const { slug } = await params;
-  const { settings, focus, created } = await searchParams;
+  const { settings, focus, created, driveFolder } = await searchParams;
+  const drivePickerResult = driveFolder === "linked" || driveFolder === "canceled" || driveFolder === "failed"
+    ? driveFolder : undefined;
   const settingsOpen = settings === "1";
   const data = await getProjectBySlug(slug);
   if (!data) notFound();
@@ -860,7 +864,7 @@ export default async function ProjectOverviewPage({
         </div>
       </SectionDisclosure>
 
-      <SectionDisclosure id="resources" title="Project resources" summary={`${projectFiles.length} files`}>
+      <SectionDisclosure id="resources" title="Project resources" summary={`${projectFiles.length} files`} defaultOpen={!!drivePickerResult}>
         <Card size="sm">
           <CardContent className="grid items-start gap-6 lg:grid-cols-[minmax(16rem,3fr)_minmax(0,5fr)]">
             <div className="min-w-0 space-y-2">
@@ -881,6 +885,8 @@ export default async function ProjectOverviewPage({
                     : null
                 }
                 isManager={isManager}
+                pickerConfigured={isProjectDrivePickerConfigured()}
+                pickerResult={drivePickerResult}
               />
             </div>
 

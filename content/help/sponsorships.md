@@ -2,7 +2,7 @@
 title: "Sponsorships"
 category: "Publishing"
 roles: [manager, admin]
-keywords: [sponsorship, sponsored books, search books, book picker, untyped projects, sponsor, partner invoice, individual partner, module, modules, enable sponsorships, disable sponsorships, sponsorship funds, reserve, reprint reserve, funds available, funds used, donation imports, donation match, partial payment, partial use, invoice, payment correction]
+keywords: [invoice filename, organization filename, download filename, sponsorship, sponsored books, search books, book picker, untyped projects, sponsor, partner invoice, individual partner, module, modules, enable sponsorships, disable sponsorships, sponsorship funds, reserve, reprint reserve, funds available, funds used, donation imports, donation match, partial payment, partial use, invoice, payment correction]
 order: 66
 summary: "Enable book sponsorships, invoice partners, and track separate book funds with partial uses and a correction history."
 ---
@@ -49,6 +49,10 @@ Create and edit drafts before issuing an invoice. A cancelled draft stays in his
 Review the bill-to name, books, prices, and total, then confirm the review and
 choose **Generate invoice**. Invoice numbers, issuer identity, logo, and payment
 instructions come from the same workspace settings as other Sastra invoices.
+
+Generated invoice filenames include the organization name from **Settings →
+Workspace** and the invoice number. Attachment previews and downloads use the
+same name. Older generated invoice downloads use the issuer saved on that invoice.
 Complete missing issuer details under **Settings → Workspace**.
 
 The saved PDF includes book descriptions, quantities, prices, and totals. Preview

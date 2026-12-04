@@ -8,7 +8,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-function RequestDialog({ request }: { request: DialogRequest }) {
+function RequestDialog({ request, open, onClosed }: {
+  request: DialogRequest;
+  open: boolean;
+  onClosed: () => void;
+}) {
   const [value, setValue] = useState(request.defaultValue ?? "");
   const cancelRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -17,7 +21,11 @@ function RequestDialog({ request }: { request: DialogRequest }) {
   const label = request.confirmLabel ?? (request.kind === "prompt" ? "Continue" : verb === "Move" ? "Move to trash" : verb === "Send" ? "Confirm and send" : verb ?? "Confirm");
   const title = request.title ?? (request.kind === "prompt" ? "Enter details" : `${label}?`);
   const cancel = () => settleDialog(request.id, request.kind === "prompt" ? null : false);
-  return <Dialog open onOpenChange={open => { if (!open) cancel(); }}>
+  return <Dialog
+    open={open}
+    onOpenChange={nextOpen => { if (!nextOpen) cancel(); }}
+    onOpenChangeComplete={nextOpen => { if (!nextOpen) onClosed(); }}
+  >
     <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md" initialFocus={request.kind === "prompt" ? inputRef : cancelRef}>
       <DialogHeader>
         <span className={`mb-1 flex size-10 items-center justify-center rounded-xl ${destructive ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
@@ -30,7 +38,9 @@ function RequestDialog({ request }: { request: DialogRequest }) {
         {request.kind === "prompt" && <Input ref={inputRef} aria-label={request.message} value={value} onChange={event => setValue(event.target.value)} />}
         <DialogFooter>
           <Button ref={cancelRef} type="button" variant="outline" onClick={cancel}>Cancel</Button>
-          <Button type="submit" variant={destructive ? "destructive" : "default"}>{label}</Button>
+          <Button type="submit" variant={destructive ? "destructive" : "default"} data-agent-confirm={request.kind === "confirm" || destructive ? request.message : undefined}>
+            {label}
+          </Button>
         </DialogFooter>
       </form>
     </DialogContent>
@@ -39,6 +49,8 @@ function RequestDialog({ request }: { request: DialogRequest }) {
 
 export function AppDialogs() {
   const request = useSyncExternalStore(subscribeDialogs, currentDialog, () => null);
+  const [displayed, setDisplayed] = useState(request);
+  if (request && !displayed) setDisplayed(request);
   const pathname = usePathname();
   const previousPath = useRef(pathname);
   useEffect(() => {
@@ -46,5 +58,12 @@ export function AppDialogs() {
     previousPath.current = pathname;
   }, [pathname]);
   useEffect(() => () => cancelDialogs(), []);
-  return request ? <RequestDialog key={request.id} request={request} /> : null;
+  return displayed ? (
+    <RequestDialog
+      key={displayed.id}
+      request={displayed}
+      open={request?.id === displayed.id}
+      onClosed={() => setDisplayed(null)}
+    />
+  ) : null;
 }

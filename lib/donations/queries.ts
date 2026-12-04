@@ -1,10 +1,16 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
   budgetItems,
+  bookSeries,
+  bookSeriesBooks,
+  bookSeriesCampaigns,
+  bookSeriesGifts,
+  bookSeriesTransfers,
+  bookSeriesTransferSources,
   donationAllocations,
   donationCsvFormats,
   donationImports,
@@ -24,10 +30,13 @@ import {
   user,
 } from "@/lib/db/schema";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
-import { buildDonationSuggestion } from "./match";
+import { campaignKey } from "@/lib/book-series/model";
+import { buildDonationSuggestion, buildSeriesDonationSuggestion } from "./match";
 import { donationInvoiceCandidates } from "./invoice-match";
 import type {
   DonationAllocationDraft,
+  DonationSeriesDraft,
+  DonationSeriesRefundSource,
   DonationWorkspaceDTO,
 } from "./types";
 
@@ -76,6 +85,10 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
     sponsorshipReceivedRows,
     formatRows,
     proposalRows,
+    series,
+    campaignMatches,
+    giftRows,
+    refundBookRows,
   ] = await Promise.all([
     db
       .select({
@@ -85,6 +98,9 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
         donor: donations.donor,
         donorKey: donations.donorKey,
         campaign: donations.campaign,
+        campaignExternalId: donations.campaignExternalId,
+        formatName: donationImports.formatName,
+        updatedAt: donations.updatedAt,
         amount: donations.amount,
         currency: donations.currency,
         donationDate: donations.donationDate,
@@ -285,7 +301,46 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
           )
         )
       ),
+    db.select({ id: bookSeries.id, name: bookSeries.name, currency: bookSeries.currency, status: bookSeries.status })
+      .from(bookSeries).orderBy(asc(bookSeries.name)),
+    db.select().from(bookSeriesCampaigns),
+    db.select({
+      id: bookSeriesGifts.id, seriesId: bookSeriesGifts.seriesId, donationId: bookSeriesGifts.donationId,
+      gross: bookSeriesGifts.gross, net: bookSeriesGifts.net, refundOfId: bookSeriesGifts.refundOfId,
+      date: bookSeriesGifts.donationDate, donor: donations.donor,
+    }).from(bookSeriesGifts).innerJoin(donations, eq(donations.id, bookSeriesGifts.donationId))
+      .where(isNull(bookSeriesGifts.voidedAt)).orderBy(desc(bookSeriesGifts.donationDate)),
+    db.select({
+      giftId: bookSeriesTransferSources.giftId, id: bookSeriesBooks.id, title: projects.title,
+      balance: sql<string>`sum(${bookSeriesTransferSources.net})`,
+    }).from(bookSeriesTransferSources)
+      .innerJoin(bookSeriesGifts, eq(bookSeriesGifts.id, bookSeriesTransferSources.giftId))
+      .innerJoin(bookSeriesTransfers, eq(bookSeriesTransfers.id, bookSeriesTransferSources.transferId))
+      .innerJoin(bookSeriesBooks, eq(bookSeriesBooks.id, bookSeriesTransfers.bookId))
+      .innerJoin(projects, eq(projects.id, bookSeriesBooks.projectId))
+      .where(and(isNull(bookSeriesGifts.voidedAt), gt(bookSeriesGifts.gross, "0")))
+      .groupBy(bookSeriesTransferSources.giftId, bookSeriesBooks.id, projects.title)
+      .orderBy(asc(bookSeriesBooks.createdAt), asc(bookSeriesBooks.id)),
   ]);
+  const seriesById = new Map(series.map(row => [row.id, row]));
+  const mappingByKey = new Map(campaignMatches.map(row => [row.key, row]));
+  const giftsByDonation = Map.groupBy(giftRows, row => row.donationId);
+  const refundsByGift = Map.groupBy(giftRows, row => row.refundOfId);
+  const refundBooksByGift = Map.groupBy(refundBookRows, row => row.giftId);
+  const seriesRefundSources: DonationSeriesRefundSource[] = donationRows.some(row => Number(row.amount) < 0)
+    ? giftRows.flatMap(row => {
+      if (row.refundOfId) return [];
+      const refunds = refundsByGift.get(row.id) ?? [];
+      const grossCents = refunds.reduce((sum, refund) => sum + cents(refund.gross), cents(row.gross));
+      if (grossCents <= 0) return [];
+      const netCents = refunds.reduce((sum, refund) => sum + cents(refund.net), cents(row.net));
+      const books = (refundBooksByGift.get(row.id) ?? []).map(book => ({ id: book.id, title: book.title, balanceCents: cents(book.balance) }))
+        .filter(book => book.balanceCents > 0);
+      return [{
+        id: row.id, seriesId: row.seriesId, donor: row.donor, date: row.date,
+        grossCents, netCents, availableCents: netCents - books.reduce((sum, book) => sum + book.balanceCents, 0), books,
+      }];
+    }) : [];
   const promises = proposalRows.map((row) => ({
     proposalId: row.proposalId,
     projectId: row.projectId,
@@ -384,10 +439,14 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
   const donationById = new Map(donationRows.map((row) => [row.id, row]));
   const rows = donationRows.map((row) => {
     const currentAllocations = allocationsByDonation.get(row.id) ?? [];
+    const seriesAllocations: DonationSeriesDraft[] = (giftsByDonation.get(row.id) ?? []).map(gift => ({
+      key: gift.id, seriesId: gift.seriesId, seriesTitle: seriesById.get(gift.seriesId)!.name,
+      amount: gift.gross, netAmount: gift.net, refundOfId: gift.refundOfId,
+    }));
     const allocatedCents = currentAllocations.reduce(
       (sum, allocation) => sum + cents(allocation.amount),
       0
-    );
+    ) + seriesAllocations.reduce((sum, allocation) => sum + cents(allocation.amount), 0);
     const donationCents = cents(row.amount);
     const remainingCents = donationCents - allocatedCents;
     if (
@@ -419,8 +478,8 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       priorAllocationCount:
         priorByDonorProject.get(`${row.donorKey}\u001f${project.id}`) ?? 0,
     }));
-    const suggestion = currentAllocations.length > 0 ? {
-      confidence: "none" as const, summary: "Project links already saved.",
+    const suggestion = currentAllocations.length || seriesAllocations.length ? {
+      confidence: "none" as const, summary: "Funding links already saved.",
       evidence: [], allocations: [], candidateProjectIds: [],
     } : buildDonationSuggestion({
       donation: {
@@ -436,6 +495,17 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       invoices: invoiceCandidates,
       promises: promises.filter((promise) => promise.currency === row.currency),
     });
+    const key = campaignKey(row.formatName, row.campaignExternalId, row.campaign);
+    const mapping = key ? mappingByKey.get(key) : null;
+    const seriesMatch = mapping ? seriesById.get(mapping.seriesId) : null;
+    const seriesSuggestion = donationCents > 0 && !currentAllocations.length && !seriesAllocations.length ? buildSeriesDonationSuggestion({
+      notes: row.notes,
+      series: series.filter(item => item.status !== "archived" && item.currency === row.currency),
+      campaignMatch: mapping && seriesMatch && seriesMatch.status !== "archived" && seriesMatch.currency === row.currency
+        ? { id: seriesMatch.id, name: seriesMatch.name, label: row.campaign ?? mapping.label } : undefined,
+      projectTitles: matchProjects.map(project => project.title),
+      hasPaymentMatch: suggestion.allocations.some(allocation => Boolean(allocation.invoiceId || allocation.mouPaymentId)),
+    }) : undefined;
     return {
       id: row.id,
       importId: row.importId,
@@ -471,6 +541,9 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       allocatedAmount: (allocatedCents / 100).toFixed(2),
       unallocatedAmount: (remainingCents / 100).toFixed(2),
       suggestion,
+      seriesAllocations, seriesSuggestion,
+      campaignMatchLabel: key ? row.campaign || row.campaignExternalId : null,
+      reviewedVersion: row.updatedAt.toISOString(),
     };
   });
 
@@ -485,6 +558,8 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       createdAt: row.createdAt.toISOString(),
       lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     })),
+    series,
+    seriesRefundSources,
     projects: projectRows.map((project) => ({
       id: project.id,
       title: project.title,

@@ -188,7 +188,7 @@ export const wikiMedia = pgTable(
     pageId: uuid("page_id")
       .notNull()
       .references(() => wikiPages.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<"image" | "video">().notNull(),
+    kind: text("kind").$type<"image" | "video" | "file">().notNull(),
     status: text("status")
       .$type<"pending" | "processing" | "ready" | "failed">()
       .notNull()

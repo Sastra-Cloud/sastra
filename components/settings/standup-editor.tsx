@@ -36,6 +36,7 @@ import {
   startNow,
   updateStandup,
 } from "@/lib/standup/config-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HelpTip } from "@/components/ui/help-tip";
@@ -187,11 +188,11 @@ export function StandupEditor({
                   <Label>Days</Label>
                   <div className="flex flex-wrap gap-2">
                     {DAYS.map((d) => (
-                      <label key={d.v} className="flex items-center gap-1 text-sm">
-                        <input
-                          type="checkbox"
+                      <label key={d.v} className="flex items-center gap-1 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+                        <Checkbox
                           name="days"
-                          value={d.v}
+                          submitOnEnter={false}
+                          value={String(d.v)}
                           defaultChecked={standup.scheduleDays.includes(d.v)}
                         />
                         {d.l}
@@ -215,10 +216,10 @@ export function StandupEditor({
                     ))}
                   </select>
                 </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+                  <Checkbox
                     name="isActive"
+                    submitOnEnter={false}
                     defaultChecked={standup.isActive}
                   />
                   Active

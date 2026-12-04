@@ -56,6 +56,9 @@ export type BudgetApprovalRoundDTO = {
   status: "pending" | "approved" | "changes_requested" | "superseded";
   supersededFromStatus: "pending" | "approved" | "changes_requested" | null;
   approvedAt: Date | null;
+  overriddenByName: string | null;
+  overriddenAt: Date | null;
+  overrideReason: string | null;
   supersededAt: Date | null;
   createdAt: Date;
   assignments: BudgetApprovalAssignmentDTO[];
@@ -63,6 +66,7 @@ export type BudgetApprovalRoundDTO = {
 
 const requester = alias(user, "budget_approval_requester");
 const approver = alias(user, "budget_approval_approver");
+const overrider = alias(user, "budget_approval_overrider");
 
 async function hydrateRounds(
   rows: Omit<BudgetApprovalRoundDTO, "assignments">[],
@@ -111,6 +115,9 @@ const roundSelect = {
   status: budgetApprovalRequests.status,
   supersededFromStatus: budgetApprovalRequests.supersededFromStatus,
   approvedAt: budgetApprovalRequests.approvedAt,
+  overriddenByName: overrider.name,
+  overriddenAt: budgetApprovalRequests.overriddenAt,
+  overrideReason: budgetApprovalRequests.overrideReason,
   supersededAt: budgetApprovalRequests.supersededAt,
   createdAt: budgetApprovalRequests.createdAt,
 };
@@ -137,6 +144,10 @@ export async function getBudgetApprovalState(
         requester,
         eq(requester.id, budgetApprovalRequests.requesterId),
       )
+      .leftJoin(
+        overrider,
+        eq(overrider.id, budgetApprovalRequests.overriddenById),
+      )
       .where(
         and(
           eq(budgetApprovalRequests.projectId, projectId),
@@ -155,6 +166,10 @@ export async function getBudgetApprovalState(
       .innerJoin(
         requester,
         eq(requester.id, budgetApprovalRequests.requesterId),
+      )
+      .leftJoin(
+        overrider,
+        eq(overrider.id, budgetApprovalRequests.overriddenById),
       )
       .where(
         and(
@@ -177,9 +192,11 @@ export async function getBudgetApprovalState(
       .filter((assignment) => assignment.decision !== "approved")
       .map((assignment) => assignment.approverName) ?? [];
   const approvalRequired = active !== null;
+  // A super admin override releases the round even with approvers outstanding.
   const canSend =
     !approvalRequired ||
-    (active.status === "approved" && outstanding.length === 0);
+    (active.status === "approved" &&
+      (outstanding.length === 0 || active.overriddenAt !== null));
   const gateReason = canSend
     ? null
     : active?.status === "changes_requested"

@@ -375,7 +375,7 @@ export async function publishWikiPage(pageId: string): Promise<ActionResult<{ re
         return error("This page references media that does not belong to it.");
       }
       const unavailable = media.find((item) => item.status !== "ready");
-      if (unavailable) return error("Wait for every image and video to finish processing before publishing.");
+      if (unavailable) return error("Wait for every file, image, and video to finish processing before publishing.");
     }
 
     const [{ nextRevision }] = await tx

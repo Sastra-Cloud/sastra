@@ -32,8 +32,10 @@ beforeEach(() => {
 
 // The reported bug prevented every defaults save, even with a configured organization.
 it("saves ordinary defaults without resubmitting branding or rerunning setup", async () => {
-  expect(await updateWorkspaceSettings(fields)).toEqual({});
+  const shipping = { rateShippingPerCbm: 189.5, shippingHandlingFee: 35 };
+  expect(await updateWorkspaceSettings({ ...fields, ...shipping })).toEqual({});
   const saved = mocks.set.mock.calls[0][1];
+  expect(saved).toMatchObject(shipping);
   expect(saved).toMatchObject(fields);
   expect(saved).not.toHaveProperty("orgName");
   expect(saved).not.toHaveProperty("setupCompletedAt");

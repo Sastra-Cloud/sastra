@@ -22,10 +22,14 @@ describe("wiki content", () => {
             { type: "text", text: "Open the guide", marks: [{ type: "link", attrs: { href: "https://example.com/guide" } }] },
           ],
         },
+        { type: "wikiFile", attrs: { mediaId: "00000000-0000-4000-8000-000000000001", name: "cover-template.indd" } },
       ],
     });
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.text).toContain("Prepare files Open the guide");
+    if (result.ok) {
+      expect(result.text).toContain("Prepare files Open the guide cover-template.indd");
+      expect(result.mediaIds).toEqual(["00000000-0000-4000-8000-000000000001"]);
+    }
   });
 
   it("rejects executable links and unapproved embeds", () => {

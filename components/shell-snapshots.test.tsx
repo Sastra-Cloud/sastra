@@ -1,7 +1,8 @@
-import { renderToReadableStream } from "react-dom/server";
+import { renderToReadableStream, renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { GuidanceProvider, useGuidedElement } from "@/components/guidance/guidance-provider";
+import { StepList } from "@/components/guidance/step-list";
 import {
   NavigationBadgesProvider,
   useNavigationBadges,
@@ -38,5 +39,31 @@ describe("streamed shell state", () => {
     expect(html).toContain("chat=0");
     expect(html).toContain("due=0");
     expect(html).toContain("tip=false");
+  });
+
+  it("renders an inline guide's known visibility before the shell guidance snapshot settles", () => {
+    const never = new Promise<never>(() => {});
+    const guide = { steps: [], doneCount: 0, total: 0, allDone: true, next: null };
+    const html = renderToString(
+      <GuidanceProvider enabled snapshot={never}>
+        <StepList
+          guidanceKey="print-whats-next"
+          title="Printing steps"
+          doneMessage="All printing steps are done."
+          guide={guide}
+          initialDismissed={false}
+        />
+        <StepList
+          guidanceKey="budget-whats-next"
+          title="Budget steps"
+          doneMessage="All budget steps are done."
+          guide={guide}
+          initialDismissed
+        />
+      </GuidanceProvider>
+    );
+    expect(html).toContain("Printing steps");
+    expect(html).toContain("Show steps");
+    expect(html).not.toContain("Budget steps");
   });
 });

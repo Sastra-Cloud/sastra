@@ -89,13 +89,17 @@ export function workspaceSetupComplete(settings: WorkspaceSettings): boolean {
   );
 }
 
+function documentLogoId(settings: WorkspaceSettings) {
+  return settings.invoicePaymentDetails?.logoFileId ?? settings.logoFileId;
+}
+
 export function getInvoiceIssuerSnapshot(
   settings: WorkspaceSettings
 ): InvoiceIssuerSnapshot {
   return {
     orgName: settings.orgName,
     legalName: settings.invoicePaymentDetails?.issuerName?.trim() || settings.legalName,
-    logoFileId: settings.invoicePaymentDetails?.logoFileId ?? settings.logoFileId,
+    logoFileId: documentLogoId(settings),
     accentColor: settings.accentColor,
     contactEmail: settings.contactEmail,
     contactPhone: settings.contactPhone,
@@ -153,13 +157,13 @@ export async function getWorkspaceAiContext(): Promise<WorkspaceAiContext> {
   };
 }
 
-/** The workspace logo's R2 key + mime, ready to embed — null when unset. */
-export async function getWorkspaceLogoFile(): Promise<{
+/** The shared invoice and quotation logo, ready to embed in a new document. */
+export async function getDocumentLogoFile(settings: WorkspaceSettings): Promise<{
   r2Key: string;
   mimeType: string;
 } | null> {
-  const settings = await getWorkspaceSettings();
-  if (!settings.logoFileId) return null;
+  const logoFileId = documentLogoId(settings);
+  if (!logoFileId) return null;
   const [file] = await db
     .select({
       r2Key: files.r2Key,
@@ -167,7 +171,7 @@ export async function getWorkspaceLogoFile(): Promise<{
       status: files.status,
     })
     .from(files)
-    .where(eq(files.id, settings.logoFileId))
+    .where(eq(files.id, logoFileId))
     .limit(1);
   if (!file || file.status !== "ready") return null;
   return { r2Key: file.r2Key, mimeType: file.mimeType };

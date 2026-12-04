@@ -30,6 +30,7 @@ export default async function WikiEditPage({ params }: { params: Promise<{ subje
   return (
     <PageShell>
       <WikiEditor
+        key={page.id}
         page={{
           id: page.id,
           subjectSlug: page.subjectSlug,

@@ -12,11 +12,6 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-/**
- * A small, accessible "?" help icon. Click or focus + Enter opens a popover
- * with an explanation — works on touch, mouse, and keyboard alike. Use for
- * non-obvious controls; keep the copy to a sentence or two.
- */
 export function HelpTip({
   children,
   title,
@@ -48,17 +43,17 @@ export function HelpTip({
           />
         }
       >
-        <HelpCircle className={cn("size-3.5", iconClassName)} />
+        <HelpCircle aria-hidden="true" className={cn("size-3.5", iconClassName)} />
       </PopoverTrigger>
       <PopoverContent
+        // Help tips are often inside labels and paragraphs.
+        container={typeof document === "undefined" ? undefined : document.body}
         side={side}
         align={align}
         className="w-64 max-w-xs gap-1.5 text-pretty leading-relaxed"
       >
-        {title ? (
-          <PopoverTitle className="text-sm">{title}</PopoverTitle>
-        ) : null}
-        <PopoverDescription className="text-[13px] text-muted-foreground">
+        <PopoverTitle className={title ? "text-sm" : "sr-only"}>{title ?? label}</PopoverTitle>
+        <PopoverDescription render={<div />} className="text-[13px] text-muted-foreground">
           {children}
         </PopoverDescription>
       </PopoverContent>

@@ -19,6 +19,7 @@ export type BudgetCategory =
   | "typesetting"
   | "project_management"
   | "print_ship"
+  | "shipping_handling"
   | "audiobook"
   | "video_series"
   | "custom";
@@ -64,7 +65,7 @@ export const DEFAULT_LANGUAGE_EXPANSION_FACTOR = 1.5;
 
 /** The 9 standard quotation lines, in display order (single source of truth). */
 export const STANDARD_LINES: ReadonlyArray<{
-  category: Exclude<BudgetCategory, "custom">;
+  category: Exclude<BudgetCategory, "custom" | "shipping_handling">;
   group: BudgetGroup;
   label: string;
   unit: BudgetUnit;

@@ -9,6 +9,8 @@ import {
   BUDGET_ESTIMATE_KIND,
 } from "@/lib/print/estimate-policy";
 import { getPrintQuoteTotal } from "@/lib/print/quote-economics";
+import { SHIPPING_LINE_LABEL } from "@/lib/budget/shipping-estimate";
+import { shippingForQuote } from "./quote-shipping";
 import { syncBudgetApprovalState } from "@/lib/budget/approval-service";
 
 /**
@@ -23,7 +25,7 @@ import { syncBudgetApprovalState } from "@/lib/budget/approval-service";
  * (`syncAcceptedQuoteToRunBudget`). Lives in its own module (not the
  * "use server" actions file) so the quote-extraction pipeline can call it too.
  */
-export async function syncPrintEstimateToBudget(projectId: string) {
+export async function syncPrintEstimateToBudget(projectId: string, reviewedShippingQuoteId?: string) {
   // All sync callers serialize with estimate selection. Each writer reads the
   // latest decision under this lock, so a slow extraction cannot restore an old price.
   await db.transaction(async (tx) => {
@@ -32,7 +34,7 @@ export async function syncPrintEstimateToBudget(projectId: string) {
       .from(projects)
       .where(eq(projects.id, projectId))
       .for("update");
-    await writePrintEstimateToBudget(projectId, tx);
+    await writePrintEstimateToBudget(projectId, tx, reviewedShippingQuoteId);
   });
   await syncBudgetApprovalState(projectId);
 }
@@ -40,6 +42,7 @@ export async function syncPrintEstimateToBudget(projectId: string) {
 async function writePrintEstimateToBudget(
   projectId: string,
   executor: Pick<typeof db, "select" | "update" | "insert">,
+  reviewedShippingQuoteId?: string,
 ) {
   const runs = await executor
     .select()
@@ -52,6 +55,7 @@ async function writePrintEstimateToBudget(
     .where(eq(printQuotes.projectId, projectId))
     .orderBy(desc(printQuotes.updatedAt));
   const chosen = chooseBudgetPrintQuote(runs, quotes);
+  await syncWorkingShipping(projectId, chosen, executor, reviewedShippingQuoteId);
   const run =
     runs.find((r) => r.id === chosen?.runId) ??
     runs.find((r) => r.kind === "first_print" && r.status !== "cancelled");
@@ -122,6 +126,54 @@ async function writePrintEstimateToBudget(
     await executor
       .insert(budgetItems)
       .values({ projectId, printRunId: null, sortOrder: 6, ...values });
+  }
+}
+
+/** A quote-driven budget keeps one working shipping line and any recorded spend. */
+async function syncWorkingShipping(
+  projectId: string,
+  quote: typeof printQuotes.$inferSelect | null,
+  executor: Pick<typeof db, "select" | "update" | "insert">,
+  reviewedShippingQuoteId?: string,
+) {
+  const [existing] = await executor.select().from(budgetItems).where(and(
+    eq(budgetItems.projectId, projectId),
+    eq(budgetItems.category, "shipping_handling"),
+    isNull(budgetItems.printRunId),
+  )).limit(1);
+  const estimate = quote ? shippingForQuote(quote) : null;
+  // The standalone budget editor takes ownership until someone reviews a tier again.
+  if (existing && !existing.shippingQuoteId && (!estimate || !reviewedShippingQuoteId || reviewedShippingQuoteId !== quote?.id)) return;
+  if (!existing && !estimate?.amountCents) return;
+
+  const amount = ((estimate?.amountCents ?? 0) / 100).toFixed(2);
+  const notes = estimate
+    ? [`${estimate.copies} copies`,
+      estimate.mode === "included" ? "Shipping included in printer price"
+        : estimate.mode === "exclude" ? "Shipping left out of this estimate"
+          : estimate.mode === "fixed" ? "Shipping cost entered during quote review"
+            : `${estimate.estimatedCbm?.toFixed(6)} m³ packed volume`,
+      ...(estimate.handlingCents ? [`Office handling ${estimate.currency} ${(estimate.handlingCents / 100).toFixed(2)}`] : []),
+    ].join(" · ")
+    : "Review shipping for the current printing quantity.";
+  const values = {
+    label: SHIPPING_LINE_LABEL,
+    unit: "flat" as const,
+    quantity: "1",
+    unitPrice: amount,
+    amount,
+    isAutoQuantity: false,
+    currency: estimate?.currency ?? existing!.currency,
+    notes,
+    shippingQuoteId: estimate ? quote!.id : existing?.shippingQuoteId,
+  };
+  if (existing) {
+    if (existing.shippingQuoteId === values.shippingQuoteId && Number(existing.amount) === Number(amount) && existing.notes === notes) return;
+    await executor.update(budgetItems).set({ ...values, updatedAt: new Date() }).where(eq(budgetItems.id, existing.id));
+  } else {
+    await executor.insert(budgetItems).values({
+      ...values, projectId, category: "shipping_handling", sortOrder: 70,
+    });
   }
 }
 

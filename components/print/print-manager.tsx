@@ -44,6 +44,7 @@ import {
   createQuoteFromText,
   deletePrintPayment,
   deletePrintRun,
+  draftFullWireRequest,
   draftPrintRfq,
   draftWireRequest,
   reviewPrintWirePayment,
@@ -51,6 +52,8 @@ import {
   learnFromEmailEdit,
   markPrintPaymentPaid,
   markPrintPaymentUnpaid,
+  markPrintPaymentWireSent,
+  undoPrintPaymentWireSent,
   rejectPrintQuote,
   reopenPrintQuote,
   retryExtraction,
@@ -66,12 +69,14 @@ import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { usePropState } from "@/hooks/use-prop-state";
 import { useSettle, useSuccessBeat } from "@/hooks/use-settle";
 import { DoneCheck } from "@/components/ui/done-check";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { Attachment } from "@/lib/files/queries";
 import { flagLabel, type PrintReviewFlag } from "@/lib/print/review-flags";
 import {
   DEFAULT_FINANCIAL_EMAIL,
   DEFAULT_LANGUAGE_EXPANSION_FACTOR,
   DEFAULT_PRINT_CC_EMAILS,
+  chooseEstimateQuote,
   estimatePrintPages,
   formatTrimSize,
   measurementInputFromInches,
@@ -92,13 +97,16 @@ import {
 } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { HelpTip } from "@/components/ui/help-tip";
 import { FileAttachments } from "@/components/files/file-attachments";
 import { PrintCorrespondenceCard } from "@/components/print/print-correspondence-card";
 import { QuoteComparison } from "@/components/print/quote-comparison";
+import { getFullWirePayment } from "@/lib/print/wire-payment-review";
 import {
   acceptedPrintCommitmentTotal,
   getPrintQuoteTotal,
@@ -235,6 +243,7 @@ type Payment = {
   dueDate: string | null;
   neededByDate: string | null;
   wireRequestedAt: string | null;
+  wireSentAt: string | null;
   paidAt: string | null;
   notes: string | null;
   taskId: string | null;
@@ -245,7 +254,9 @@ type Payment = {
 type PaymentMutation =
   | { type: "delete"; id: string }
   | { type: "paid"; id: string; paidAt: string }
-  | { type: "unpaid"; id: string };
+  | { type: "unpaid"; id: string }
+  | { type: "sent"; id: string; wireSentAt: string }
+  | { type: "undoSent"; id: string };
 
 function updatePaymentState(
   current: Payment[],
@@ -261,9 +272,20 @@ function updatePaymentState(
         ...payment,
         paidAt: mutation.paidAt,
         status: "paid",
+        taskStatus: payment.taskId ? "done" : payment.taskStatus,
       };
     }
-    return { ...payment, paidAt: null, status: "planned" };
+    if (mutation.type === "sent") {
+      return { ...payment, wireSentAt: mutation.wireSentAt, status: "sent", taskStatus: payment.taskId ? "review" : payment.taskStatus };
+    }
+    const wireSentAt = mutation.type === "undoSent" ? null : payment.wireSentAt;
+    return {
+      ...payment,
+      paidAt: null,
+      wireSentAt,
+      status: wireSentAt ? "sent" : payment.wireRequestedAt ? "requested" : "planned",
+      taskStatus: payment.taskId ? (wireSentAt || payment.wireRequestedAt ? "review" : "todo") : payment.taskStatus,
+    };
   });
 }
 
@@ -303,7 +325,7 @@ type RunFinance = {
 };
 
 const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
+  "h-8 w-full items-center rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 function money(value: string | number | null, currency = "USD") {
   const n = Number(value) || 0;
@@ -405,11 +427,13 @@ export function PrintManager({
   initialEmailDrafts,
   specPresets = [],
   estimateSection = null,
+  initialStepsDismissed,
 }: {
   /** Earlier books' print specs, offered when setting up a print run. */
   specPresets?: PrintSpecPreset[];
   /** The early printer estimate card, shown under the printing steps. */
   estimateSection?: React.ReactNode;
+  initialStepsDismissed?: boolean;
   projectId: string;
   projectSlug: string;
   projectTitle: string;
@@ -499,6 +523,7 @@ export function PrintManager({
   const [compose, setCompose] = useState<{
     type: "rfq" | "wire";
     reviewedAmount?: string;
+    fullPayment?: { depositId: string; total: string };
     id: string;
     to: string[];
     cc: string;
@@ -963,6 +988,36 @@ export function PrintManager({
     });
   }
 
+  async function draftFullWire(depositId: string) {
+    if (composeHasUnsavedChanges && !(await confirmDialog("Replace the open draft without saving your latest changes?"))) return;
+    try {
+      const res = await draftFullWireRequest(depositId);
+      if ("error" in res) {
+        toast.error(res.error);
+        return;
+      }
+      const saved = emailDrafts.find(draft => draft.kind === "print_wire" && draft.contextId === res.reviewKey);
+      revealComposeOnOpenRef.current = true;
+      setCompose({
+        type: "wire",
+        id: res.reviewKey,
+        fullPayment: { depositId, total: money(res.amount, res.currency) },
+        to: [res.recipient],
+        cc: saved ? saved.ccAddresses.join(", ") : savedDefaultCc,
+        subject: saved?.subject ?? res.subject,
+        body: saved?.body ?? res.body,
+        baselineSubject: saved?.baselineSubject ?? res.subject,
+        baselineBody: saved?.baselineBody ?? res.body,
+        recipientMissingReason: null,
+        attachments: res.attachments,
+      });
+      setEmailConfirmed(false);
+      if (saved) toast.success("Saved draft restored");
+    } catch {
+      toast.error("Could not open the full payment draft. Please try again.");
+    }
+  }
+
   function saveComposeDraft() {
     if (!compose || !composeDraftKind || !currentComposeDraftValue) return;
     startEmailDraftMutation(async () => {
@@ -1064,7 +1119,8 @@ export function PrintManager({
                 body: outgoing.body,
                 ccEmails: csvEmails(outgoing.cc),
               })
-            : await sendWireRequest(outgoing.id, {
+            : await sendWireRequest(outgoing.fullPayment?.depositId ?? outgoing.id, {
+                reviewedFullPaymentKey: outgoing.fullPayment ? outgoing.id : undefined,
                 reviewedAmount: outgoing.reviewedAmount,
                 subject: outgoing.subject,
                 body: outgoing.body,
@@ -1073,6 +1129,7 @@ export function PrintManager({
         if (res?.error) {
           setEmailDelivery(null);
           toast.error(res.error);
+          if (outgoing.fullPayment) router.refresh();
           return;
         }
         // Teach the drafter from any edits the manager made before sending.
@@ -1239,6 +1296,7 @@ export function PrintManager({
       {canEdit ? (
         <StepList
           guidanceKey="print-whats-next"
+          initialDismissed={initialStepsDismissed}
           title="Printing steps"
           doneMessage="All printing steps are done."
           guide={printSteps}
@@ -1398,7 +1456,9 @@ export function PrintManager({
               <Mail className="size-4" />
               {compose.type === "rfq"
                 ? "Request printer quotes"
-                : "Review finance wire email"}
+                : compose.fullPayment
+                  ? "Review full payment request"
+                  : "Review finance wire email"}
             </CardTitle>
             <CardDescription>
               Nothing is sent until you review the recipients and confirm below.
@@ -1416,6 +1476,9 @@ export function PrintManager({
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-3">
+            {compose.fullPayment ? (
+              <p className="text-sm font-medium">{compose.fullPayment.total} total for the deposit and final balance</p>
+            ) : null}
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="To">
                 <Input
@@ -1495,6 +1558,7 @@ export function PrintManager({
               </Label>
               <Button
                 onClick={sendCompose}
+                data-agent-confirm={compose.fullPayment ? "Sends the full payment request to finance" : "Sends the reviewed email"}
                 disabled={
                   pending ||
                   emailDraftPending ||
@@ -1778,15 +1842,37 @@ export function PrintManager({
                       () => setQuotes(previous)
                     );
                   }}
-                  onAddPayment={(fields) =>
-                    runAction(() => addPrintPayment(run.id, fields))
+                  onAddPayment={(fields, onSaved) =>
+                    runAction(async () => {
+                      const result = await addPrintPayment(run.id, fields);
+                      if (!result.error) onSaved();
+                      return result;
+                    })
                   }
-                  onPaid={(id) => {
+                  onSent={async (id) => {
+                    const payment = payments.find((item) => item.id === id);
+                    if (!payment || !(await confirmDialog(`Record that finance sent ${money(payment.amount, payment.currency)} for this ${payment.kind} payment? This only updates the record.`, { title: "Mark wire sent?", confirmLabel: "Mark wire sent" }))) return;
+                    paymentChanges.run(
+                      { type: "sent", id, wireSentAt: new Date().toISOString() },
+                      () => markPrintPaymentWireSent(id),
+                      { errorMessage: "Could not record the wire as sent. Try again.", onSuccess: () => router.refresh() }
+                    );
+                  }}
+                  onUndoSent={(id) => {
+                    paymentChanges.run(
+                      { type: "undoSent", id },
+                      () => undoPrintPaymentWireSent(id),
+                      { errorMessage: "Could not undo the wire status. Try again.", onSuccess: () => router.refresh() }
+                    );
+                  }}
+                  onPaid={async (id) => {
+                    const payment = payments.find((item) => item.id === id);
+                    if (!payment || !(await confirmDialog(`Confirm the printer received ${money(payment.amount, payment.currency)} for this ${payment.kind} payment? This updates budget spending and closes the payment task.`, { title: "Confirm printer received payment?", confirmLabel: "Confirm printer received" }))) return;
                     paymentChanges.run(
                       { type: "paid", id, paidAt: new Date().toISOString() },
                       () => markPrintPaymentPaid(id),
                       {
-                        errorMessage: "The payment could not be marked paid.",
+                        errorMessage: "Could not confirm printer receipt. Try again.",
                         onSuccess: () => router.refresh(),
                       }
                     );
@@ -1813,6 +1899,7 @@ export function PrintManager({
                     );
                   }}
                   onDraftWire={draftWire}
+                  onDraftFullWire={draftFullWire}
                 />
               ))
             )}
@@ -1977,7 +2064,7 @@ export function PrintManager({
       ) : null}
 
       {canEdit && runs.length > 0 ? (
-        <Card>
+        <Collapsible render={<Card data-slot="card" />} open={reprintOpen} onOpenChange={setReprintOpen}>
           <CardHeader className="has-data-[slot=card-action]:grid-cols-1 sm:has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto]">
             <CardTitle className="flex items-center gap-2">
               <RotateCcw className="size-4" />
@@ -1988,20 +2075,15 @@ export function PrintManager({
               sponsor funding, tasks, quotes, and payments.
             </CardDescription>
             <CardAction className="col-start-1 row-start-auto row-span-1 mt-2 justify-self-start sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:mt-0 sm:justify-self-end">
-              <Button
-                type="button"
-                variant={reprintOpen ? "ghost" : "outline"}
-                size="sm"
-                className="min-h-11"
-                aria-expanded={reprintOpen}
-                onClick={() => setReprintOpen((open) => !open)}
+              <CollapsibleTrigger
+                render={<Button variant={reprintOpen ? "ghost" : "outline"} size="sm" className="min-h-11" />}
               >
                 <RotateCcw className="size-4" />
                 {reprintOpen ? "Hide setup" : "Set up reprint"}
-              </Button>
+              </CollapsibleTrigger>
             </CardAction>
           </CardHeader>
-          {reprintOpen ? (
+          <CollapsiblePanel>
             <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-12">
               <div className="xl:col-span-3">
                 <Field label="Copy specs from">
@@ -2114,8 +2196,8 @@ export function PrintManager({
                 </Button>
               </div>
             </CardContent>
-          ) : null}
-        </Card>
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
 
       {canEdit ? (
@@ -2401,6 +2483,13 @@ function Field({
   );
 }
 
+function printQuoteTitle(quote: Quote) {
+  return quote.title || quote.invoiceNumber || (
+    quote.kind === "final_invoice" ? "Final invoice received" :
+    quote.kind === "deposit_invoice" ? "Deposit invoice received" : "Print quote"
+  );
+}
+
 function RunPanel({
   run,
   measurementUnit,
@@ -2427,9 +2516,12 @@ function RunPanel({
   onEditQuote,
   onAddPayment,
   onPaid,
+  onSent,
+  onUndoSent,
   onUnpaid,
   onDeletePayment,
   onDraftWire,
+  onDraftFullWire,
 }: {
   run: Run;
   measurementUnit: MeasurementUnit;
@@ -2459,29 +2551,34 @@ function RunPanel({
     amount: number;
     currency: string;
     notes?: string;
-  }) => void;
+  }, onSaved: () => void) => void;
   onPaid: (id: string) => void;
+  onSent: (id: string) => void;
+  onUndoSent: (id: string) => void;
   onUnpaid: (id: string) => void;
   onDeletePayment: (id: string) => void;
   onDraftWire: (id: string) => void;
+  onDraftFullWire: (depositId: string) => Promise<void>;
 }) {
   const [collapsed, setCollapsed] = useState(isHistorical);
+  const [showQuoteDetails, setShowQuoteDetails] = useState(false);
   useEffect(() => {
-    const revealPayment = () => {
+    const revealLinkedDetails = () => {
       let target: string;
       try { target = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
-      if (target === `print-run-${run.id}-details` || payments.some(payment => target === `payment-${payment.id}`) || quotes.some(quote => target === `print-quote-${quote.id}`)) {
+      const targetsQuote = target === `print-run-${run.id}-quotes` || quotes.some(quote => target === `print-quote-${quote.id}`);
+      if (targetsQuote) setShowQuoteDetails(true);
+      if (targetsQuote || target === `print-run-${run.id}-details` || payments.some(payment => target === `payment-${payment.id}`)) {
         setCollapsed(false);
         requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: "start" }));
       }
     };
-    revealPayment();
-    window.addEventListener("hashchange", revealPayment);
-    return () => window.removeEventListener("hashchange", revealPayment);
+    revealLinkedDetails();
+    window.addEventListener("hashchange", revealLinkedDetails);
+    return () => window.removeEventListener("hashchange", revealLinkedDetails);
   }, [run.id, payments, quotes]);
   const [editing, setEditing] = useState(false);
   const [qtyDraft, setQtyDraft] = useState("");
-  const [showOtherQuotes, setShowOtherQuotes] = useState(false);
   const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
   const [quoteLearnOptOut, setQuoteLearnOptOut] = useState<Set<string>>(() => new Set());
   const [quoteEdit, setQuoteEdit] = useState({
@@ -2536,13 +2633,6 @@ function RunPanel({
     latestProofUrl: run.latestProofUrl ?? "",
     notes: run.notes ?? "",
   });
-  const [paymentDraft, setPaymentDraft] = useState({
-    kind: "custom" as "deposit" | "final" | "full" | "custom",
-    amount: "",
-    currency: "USD",
-    notes: "",
-  });
-
   const budgeted = finance?.budgeted || Number(run.fundingGoal) || 0;
   const committed = committedFundingTotal(
     finance?.lineRaised ?? 0,
@@ -2550,8 +2640,7 @@ function RunPanel({
     finance?.received ?? 0
   );
   const shortfall = Math.max(0, budgeted - committed);
-  const financeCurrency =
-    finance?.currency || run.fundingCurrency || paymentDraft.currency || "USD";
+  const financeCurrency = finance?.currency || run.fundingCurrency || "USD";
   const paidPayments = payments.filter((payment) => !!payment.paidAt);
   const paidTotal = paidPayments.reduce(
     (sum, payment) => sum + (Number(payment.amount) || 0),
@@ -2578,24 +2667,19 @@ function RunPanel({
     .filter(Boolean)
     .join(" · ");
 
-  // Unreviewed tiers stay visible even after another price is accepted.
-  // Otherwise Correspondence can count a suggestion hidden behind this toggle.
-  const acceptedQuotes = quotes.filter((q) => q.reviewStatus === "accepted");
-  const otherQuotes = quotes.filter((q) => q.reviewStatus !== "accepted");
-  const pendingQuoteReviews = otherQuotes.filter((quote) => quote.reviewStatus === "suggested");
-  const hiddenOtherQuotes = otherQuotes.filter(
-    (quote) => quote.reviewStatus !== "suggested"
-  );
-  const hasAccepted = acceptedQuotes.length > 0;
-  const visibleQuotes = !hasAccepted
-    ? quotes
-    : showOtherQuotes
-      ? [...acceptedQuotes, ...otherQuotes]
-      : [...acceptedQuotes, ...pendingQuoteReviews];
+  const acceptedQuotes = quotes.filter(quote => quote.reviewStatus === "accepted");
+  const acceptedQuote = chooseEstimateQuote(acceptedQuotes, run.quantityTarget);
+  const acceptedTotal = acceptedQuote ? getPrintQuoteTotal(acceptedQuote) : null;
+  const hasAccepted = acceptedQuote !== null;
+  const visibleQuotes = hasAccepted ? [...acceptedQuotes, ...quotes.filter(quote => quote.reviewStatus !== "accepted")] : quotes;
+  const pendingInvoiceReview = quotes.some(quote => quote.reviewStatus === "suggested" && quote.kind !== "quote");
+  const fullPayment = getFullWirePayment(payments, quotes);
 
   return (
-    <Card
-      size={collapsed ? "sm" : "default"}
+    <Collapsible
+      render={<Card size={collapsed ? "sm" : "default"} data-slot="card" />}
+      open={!collapsed}
+      onOpenChange={(open) => setCollapsed(!open)}
       data-print-run={run.id}
       className="scroll-mt-24"
     >
@@ -2660,31 +2744,23 @@ function RunPanel({
               </>
             )}
             {isHistorical ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-11 sm:min-h-9"
-                aria-expanded={!collapsed}
-                aria-controls={`print-run-${run.id}-details`}
-                onClick={() => setCollapsed((value) => !value)}
+              <CollapsibleTrigger
+                render={<Button variant="ghost" size="sm" className="group min-h-11 sm:min-h-9" />}
               >
-                <ChevronDown
-                  className={cn(
-                    "size-4 transition-transform motion-reduce:transition-none",
-                    !collapsed && "rotate-180"
-                  )}
-                />
+                <ChevronDown className="size-4 transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
                 {collapsed ? "Show details" : "Hide details"}
-              </Button>
+              </CollapsibleTrigger>
             ) : null}
           </div>
         </CardAction>
       </CardHeader>
-        <CardContent hidden={collapsed}
-          id={`print-run-${run.id}-details`}
-          className="min-w-0 space-y-4"
-        >
+      <CollapsiblePanel
+        render={<CardContent data-slot="card-content" />}
+        keepMounted
+        animateHeight={false}
+        id={`print-run-${run.id}-details`}
+        className="min-w-0 space-y-4"
+      >
         {canEdit ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={onDraftRfq} disabled={pending}>
@@ -2714,7 +2790,7 @@ function RunPanel({
           </div>
         ) : null}
           <p className="text-sm text-muted-foreground">
-            {quotes.some(quote => quote.reviewStatus === "suggested") ? "Next: review suggested quotes before accepting a price." : payments.some(payment => !payment.paidAt) ? "Next: review unpaid payments and record payment confirmation." : !quotes.length ? "Next: request printer quotes, then review the prices they send." : !hasAccepted ? "Next: compare quotes and choose the price for this run." : run.status === "completed" || run.status === "cancelled" ? "This run is closed. Its records remain available below." : "Review the accepted quote, proof, and delivery status below."}
+            {!hasAccepted && quotes.some(quote => quote.reviewStatus === "suggested") ? "Next: review suggested quotes before accepting a price." : payments.some(payment => !payment.paidAt) ? "Next: mark each wire sent, then confirm the printer received it." : !quotes.length ? "Next: request printer quotes, then review the prices they send." : !hasAccepted ? "Next: compare quotes and choose the price for this run." : run.status === "completed" || run.status === "cancelled" ? "This run is closed. Its records remain available below." : "Review the accepted quote, proof, and delivery status below."}
           </p>
           {run.kind === "reprint" || finance ? (
             <div className="grid grid-cols-2 gap-2 text-sm lg:grid-cols-5">
@@ -3088,11 +3164,35 @@ function RunPanel({
 
 
 
-        <section id={`print-run-${run.id}-quotes`} className="scroll-mt-24 space-y-2">
+        <Collapsible
+          render={<section />}
+          open={!hasAccepted || showQuoteDetails}
+          onOpenChange={setShowQuoteDetails}
+          id={`print-run-${run.id}-quotes`}
+          className="scroll-mt-24 space-y-2"
+        >
           <h3 className="text-sm font-semibold">Quotes and invoices</h3>
-          {!hasAccepted || showOtherQuotes ? (
-            <QuoteComparison quotes={quotes} />
+          {acceptedQuote ? (
+            <CollapsibleTrigger
+              render={<Button variant="outline" />}
+              className="group flex h-auto min-h-12 w-full justify-between gap-3 whitespace-normal px-3 py-2.5 text-left"
+            >
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="min-w-0 wrap-anywhere font-medium">{printQuoteTitle(acceptedQuote)}</span>
+                <Badge variant="default">Accepted</Badge>
+                {acceptedQuote.quantityCps ? (
+                  <span className="text-xs text-muted-foreground">{acceptedQuote.quantityCps.toLocaleString()} copies</span>
+                ) : null}
+                {acceptedTotal ? (
+                  <span className="text-xs tabular-nums">{money(acceptedTotal.totalCost, acceptedQuote.currency)}</span>
+                ) : null}
+                {pendingInvoiceReview ? <Badge variant="outline">Invoice to review</Badge> : null}
+              </span>
+              <ChevronDown aria-hidden className="size-4 shrink-0 transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+            </CollapsibleTrigger>
           ) : null}
+          <CollapsiblePanel keepMounted animateHeight={false} className="space-y-2">
+          {(!hasAccepted || showQuoteDetails) ? <QuoteComparison quotes={quotes} /> : null}
           {quotes.length === 0 ? (
             <p className="rounded-lg border border-dashed bg-background/50 p-3 text-sm text-muted-foreground">
               No quote records yet.
@@ -3117,14 +3217,6 @@ function RunPanel({
                 const isFinalPaymentReview =
                   quote.kind === "final_invoice" &&
                   quote.reviewStatus !== "accepted";
-                const quoteTitle =
-                  quote.title ||
-                  quote.invoiceNumber ||
-                  (quote.kind === "final_invoice"
-                    ? "Final invoice received"
-                    : quote.kind === "deposit_invoice"
-                      ? "Deposit invoice received"
-                      : "Print quote");
                 const targetPaymentName = targetPayment
                   ? `${targetPayment.kind[0].toUpperCase()}${targetPayment.kind.slice(1)} Payment`
                   : "Final Payment";
@@ -3135,7 +3227,7 @@ function RunPanel({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
-                            {quoteTitle}
+                            {printQuoteTitle(quote)}
                           </span>
                           <Badge variant={statusVariant(quote.reviewStatus)}>
                             {isFinalPaymentReview
@@ -3557,30 +3649,28 @@ function RunPanel({
               })}
             </ul>
           )}
-          {hasAccepted && hiddenOtherQuotes.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setShowOtherQuotes((v) => !v)}
-              aria-expanded={showOtherQuotes}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed bg-background/50 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-            >
-              <ChevronDown
-                className={cn(
-                  "size-3.5 transition-transform",
-                  showOtherQuotes ? "rotate-180" : "",
-                )}
-              />
-              {showOtherQuotes
-                ? "Hide other quotes"
-                : `Show ${hiddenOtherQuotes.length} other ${
-                    hiddenOtherQuotes.length === 1 ? "quote" : "quotes"
-                  }`}
-            </button>
-          ) : null}
-        </section>
+          </CollapsiblePanel>
+        </Collapsible>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold">Payments</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Payments</h3>
+            {canEdit && fullPayment ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11 sm:min-h-9"
+                onClick={() => onDraftFullWire(fullPayment.deposit.id)}
+                pendingAnnouncement="Opening full payment draft"
+                disabled={pending || isPaymentPending(fullPayment.deposit.id) || isPaymentPending(fullPayment.final.id)}
+              >
+                <Send aria-hidden className="size-3.5" />
+                <span className="in-data-pending:hidden">Request full payment</span>
+                <span className="hidden in-data-pending:inline">Opening draft…</span>
+                <span className="tabular-nums text-muted-foreground">{money(fullPayment.amount, fullPayment.currency)}</span>
+              </Button>
+            ) : null}
+          </div>
           {payments.length === 0 ? (
             <p className="rounded-lg border border-dashed bg-background/50 p-3 text-sm text-muted-foreground">
               Accept a quote to create deposit/final payments, or add one manually.
@@ -3591,16 +3681,16 @@ function RunPanel({
                 <li
                   key={payment.id}
                   id={`payment-${payment.id}`}
-                  className="scroll-mt-24 space-y-2 px-3 py-3"
+                  className="scroll-mt-24 space-y-3 px-3 py-3"
                 >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-0 w-full flex-1 sm:w-auto">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium capitalize">
                           {payment.kind} payment
                         </span>
                         <Badge variant={statusVariant(payment.status)}>
-                          {payment.paidAt ? "paid" : payment.status}
+                          {payment.paidAt ? "Printer received" : payment.wireSentAt ? "Wire sent" : payment.status === "requested" ? "Requested from finance" : payment.status === "planned" ? "Planned" : payment.status === "sending" ? "Sending request" : payment.status}
                         </Badge>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -3621,59 +3711,73 @@ function RunPanel({
                         </Link>
                       ) : null}
                     </div>
-                    <div className="flex w-full items-center justify-between gap-2 sm:contents">
+                    <div className="flex shrink-0 items-center gap-1">
                       <span className="font-medium tabular-nums">
                         {money(payment.amount, payment.currency)}
                       </span>
                       {canEdit ? (
-                        <div className="flex shrink-0 flex-wrap gap-1">
-                          {!payment.paidAt ? (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="xs"
-                                onClick={() => onDraftWire(payment.id)}
-                                disabled={pending || isPaymentPending(payment.id)}
-                              >
-                                <Send className="size-3.5" />
-                                {hasWireDraft(payment.id)
-                                  ? "Resume wire email"
-                                  : "Wire email"}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label="Mark paid"
-                                onClick={() => onPaid(payment.id)}
-                                disabled={pending || isPaymentPending(payment.id)}
-                              >
-                                <CheckCircle2 className="size-4" />
-                              </Button>
-                            </>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label="Mark unpaid"
-                              onClick={() => onUnpaid(payment.id)}
-                              disabled={pending || isPaymentPending(payment.id)}
-                            >
-                              <RotateCcw className="size-4" />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label="Delete payment"
-                            onClick={() => onDeletePayment(payment.id)}
-                            disabled={pending || isPaymentPending(payment.id)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Delete ${payment.kind} payment`}
+                          data-agent-confirm="Deletes this print payment"
+                          onClick={() => onDeletePayment(payment.id)}
+                          disabled={pending || isPaymentPending(payment.id)}
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </Button>
                       ) : null}
                     </div>
                   </div>
+                  {payment.wireSentAt || payment.paidAt || isPaymentPending(payment.id) ? (
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-live="polite">
+                    {payment.wireSentAt ? <span>Wire sent {nowDate(payment.wireSentAt)}</span> : null}
+                    {payment.paidAt ? <span className="text-success-text">Printer received {nowDate(payment.paidAt)}</span> : null}
+                    {isPaymentPending(payment.id) ? <span role="status">Saving payment…</span> : null}
+                  </div>
+                  ) : null}
+                  {!payment.paidAt ? (
+                    <p className="text-xs text-muted-foreground">
+                      {payment.wireSentAt ? "Waiting for the printer to confirm receipt." : payment.status === "requested" ? "The request reached finance. Mark the wire sent after finance transfers the money." : payment.status === "planned" ? "Request payment from finance, or record a wire already sent." : "Check the request in correspondence before recording payment."}
+                    </p>
+                  ) : null}
+                  {canEdit ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!payment.paidAt ? (
+                        <>
+                          {payment.status === "planned" && !payment.wireRequestedAt ? (
+                            <Button variant="outline" size="sm" onClick={() => onDraftWire(payment.id)} disabled={pending || isPaymentPending(payment.id)}>
+                              <Mail aria-hidden className="size-3.5" />
+                              {hasWireDraft(payment.id) ? "Resume wire email" : "Wire email"}
+                            </Button>
+                          ) : null}
+                          {!payment.wireSentAt && ["planned", "requested"].includes(payment.status) ? (
+                            <Button size="sm" data-agent-confirm="Records that finance sent this wire" onClick={() => onSent(payment.id)} disabled={pending || isPaymentPending(payment.id)}>
+                              <Send aria-hidden className="size-3.5" />
+                              Mark wire sent
+                            </Button>
+                          ) : null}
+                          {["planned", "requested", "sent"].includes(payment.status) ? (
+                            <Button variant={payment.wireSentAt ? "default" : "outline"} size="sm" data-agent-confirm="Confirms printer receipt and updates budget spending" onClick={() => onPaid(payment.id)} disabled={pending || isPaymentPending(payment.id)}>
+                              <CheckCircle2 aria-hidden className="size-3.5" />
+                              Confirm printer received
+                            </Button>
+                          ) : null}
+                          {payment.wireSentAt ? (
+                            <Button variant="ghost" size="sm" onClick={() => onUndoSent(payment.id)} disabled={pending || isPaymentPending(payment.id)}>
+                              <RotateCcw aria-hidden className="size-3.5" />
+                              Undo wire sent
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : (
+                        <Button variant="ghost" size="sm" onClick={() => onUnpaid(payment.id)} disabled={pending || isPaymentPending(payment.id)}>
+                          <RotateCcw aria-hidden className="size-3.5" />
+                          Undo receipt
+                        </Button>
+                      )}
+                    </div>
+                  ) : null}
                   <FileAttachments
                     targetType="print_payment"
                     targetId={payment.id}
@@ -3688,69 +3792,85 @@ function RunPanel({
           )}
 
           {canEdit ? (
-            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[9rem_8rem_1fr_auto]">
-              <select
-                className={selectClass}
-                value={paymentDraft.kind}
-                onChange={(e) =>
-                  setPaymentDraft({
-                    ...paymentDraft,
-                    kind: e.target.value as typeof paymentDraft.kind,
-                  })
-                }
-              >
-                <option value="deposit">Deposit</option>
-                <option value="final">Final</option>
-                <option value="full">Full</option>
-                <option value="custom">Custom</option>
-              </select>
-              <Input
-                placeholder="Amount"
-                type="number"
-                step="0.01"
-                value={paymentDraft.amount}
-                onChange={(e) =>
-                  setPaymentDraft({ ...paymentDraft, amount: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Notes"
-                value={paymentDraft.notes}
-                onChange={(e) =>
-                  setPaymentDraft({ ...paymentDraft, notes: e.target.value })
-                }
-              />
-              <Button
-                variant="outline"
-                onClick={() => {
-                  const amount = Number(paymentDraft.amount);
-                  if (!amount || amount <= 0) {
-                    toast.error("Enter a payment amount.");
-                    return;
-                  }
+            <div className="@container/payment-entry rounded-lg border bg-muted/20 p-3">
+              <form
+                autoComplete="off"
+                method="post"
+                className="grid grid-cols-2 items-end gap-3 @[40rem]/payment-entry:grid-cols-[9rem_8rem_minmax(0,1fr)_auto]"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  if (pending || !form.reportValidity()) return;
+                  const fields = new FormData(form);
+                  const notes = fields.get("notes");
                   onAddPayment({
-                    kind: paymentDraft.kind,
-                    amount,
-                    currency: paymentDraft.currency,
-                    notes: paymentDraft.notes || undefined,
-                  });
-                  setPaymentDraft({
-                    kind: "custom",
-                    amount: "",
-                    currency: "USD",
-                    notes: "",
+                    kind: fields.get("kind") as "deposit" | "final" | "full" | "custom",
+                    amount: Number(fields.get("amount")),
+                    currency: financeCurrency,
+                    notes: typeof notes === "string" ? notes : undefined,
+                  }, () => {
+                    const current = new FormData(form);
+                    if (["kind", "amount", "notes"].every(name => current.get(name) === fields.get(name))) {
+                      form.reset();
+                    }
                   });
                 }}
-                disabled={pending}
               >
-                <Plus className="size-4" />
-                Add
-              </Button>
+                <FormField name="kind" className="min-w-0 gap-1.5">
+                  <FieldLabel className="text-xs font-medium">Payment type</FieldLabel>
+                  <Select name="kind" defaultValue="custom">
+                    <SelectTrigger className="w-full data-[size=default]:h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="deposit">Deposit</SelectItem>
+                      <SelectItem value="final">Final</SelectItem>
+                      <SelectItem value="full">Full</SelectItem>
+                      <SelectItem value="custom">Custom</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <label className="min-w-0 space-y-1.5">
+                  <span className="text-xs font-medium">Amount ({financeCurrency})</span>
+                  <Input
+                    aria-label="Payment amount"
+                    name="amount"
+                    className="h-10"
+                    placeholder="Amount"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.01"
+                    step="0.01"
+                    required
+                  />
+                </label>
+                <label className="col-span-2 min-w-0 space-y-1.5 @[40rem]/payment-entry:col-span-1">
+                  <span className="text-xs font-medium">Notes (optional)</span>
+                  <Input
+                    aria-label="Payment notes"
+                    name="notes"
+                    className="h-10"
+                    placeholder="Notes"
+                    maxLength={1000}
+                  />
+                </label>
+                <Button
+                  aria-label="Add payment"
+                  className="col-span-2 h-10 aria-disabled:opacity-50 @[40rem]/payment-entry:col-span-1"
+                  type="submit"
+                  variant="outline"
+                  disabled={pending}
+                  focusableWhenDisabled
+                >
+                  <Plus aria-hidden className="size-4" />
+                  Add payment
+                </Button>
+              </form>
             </div>
           ) : null}
         </section>
-        </CardContent>
-    </Card>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 

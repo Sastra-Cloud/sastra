@@ -1,6 +1,6 @@
 {
   "name": "sastra",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
@@ -43,7 +43,6 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1075.0",
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
-    "@base-ui/react": "^1.6.0",
     "@better-auth/passkey": "1.7.16",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/modifiers": "^9.0.0",
@@ -62,6 +61,8 @@
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
     "@typesafe-ai/sdk": "^0.6.0",
+    "@ui-sdk/core": "0.1.0-beta.17",
+    "@ui-sdk/react": "0.1.0-beta.17",
     "better-auth": "^1.7.16",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -79,7 +80,7 @@
     "mammoth": "^1.12.3",
     "mediabunny": "1.62.1",
     "motion": "^12.42.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
     "nodemailer": "^10.1.7",
     "openai": "^7.23.0",
@@ -119,18 +120,19 @@
     "@typescript/typescript6": "6.0.2",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "happy-dom": "^21.0.4",
     "png-to-ico": "^3.0.1",
-    "shadcn": "4.11.0",
+    "shadcn": "4.23.0",
     "tailwindcss": "^4",
     "tsrs": "0.20.0-ts7.1.0-beta",
     "tsx": "^4.22.4",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
+      "prosemirror-model": "1.25.12",
       "brace-expansion@<2.0.0": "1.1.21",
       "brace-expansion@>=2.0.0 <3.0.0": "2.1.7",
       "brace-expansion@>=3.0.0": "5.0.12",
@@ -142,12 +144,15 @@
       "postcss@<8.5.23": "8.5.23",
       "uuid@<11.1.1": "11.1.1",
       "nodemailer@<10.1.7": "10.1.7",
-      "fast-uri@<3.1.8": "3.1.8",
-      "ip-address@<=10.7.0": "10.7.1",
+      "fast-uri@<3.1.9": "3.1.9",
+      "ip-address@<10.7.4": "10.7.4",
       "sharp@<0.35.5": "0.35.5",
       "source-map-js@<1.2.2": "1.2.2",
       "undici@>=7.0.0 <7.30.1": "7.30.1",
-      "vite@>=8.0.0 <8.1.6": "8.3.4"
+      "vite@>=8.0.0 <8.1.6": "8.3.4",
+      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "postcss-selector-parser@<6.1.5": "6.1.5",
+      "systeminformation@<5.33.16": "5.33.16"
     }
   }
 }

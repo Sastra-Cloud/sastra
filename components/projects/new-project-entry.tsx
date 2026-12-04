@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { confirmDialog } from "@/lib/dialog-requests";
 import { ProjectDraftContext, projectDraftFormData, type ProjectDraft } from "./project-draft";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 
 import { useGuidance } from "@/components/guidance/guidance-provider";
 import { NewProjectForm } from "@/components/projects/new-project-form";
 import { NewProjectGuided } from "@/components/projects/new-project-guided";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SetupSettings } from "@/components/lectio/setup-settings";
 import { ProjectMatchDialog, type ProjectConnectionChoice } from "@/components/lectio/project-match-dialog";
@@ -40,6 +41,7 @@ type Props = {
  * submit the same `createProject` action with the same fields.
  */
 export function NewProjectEntry(props: Props) {
+  const destinationLabel = useId();
   const { enabled } = useGuidance();
   const [mode, setMode] = useState<"guided" | "form">(
     enabled ? "guided" : "form"
@@ -75,6 +77,7 @@ export function NewProjectEntry(props: Props) {
     finally { checkingMatches.current = false; }
   }
   const [state, action, pending] = useActionState(async (previous: ProjectFormState): Promise<ProjectFormState> => {
+    if (previous.createdHref) return previous;
     try {
       const connect = syncLectio && ["book", "article"].includes(draft.kind) && reviewChoice.current?.choice.type !== "local";
       if (connect && !lectioConnectionId) return { error: "Choose the Lectio team for this project." };
@@ -90,13 +93,29 @@ export function NewProjectEntry(props: Props) {
       return { error: "Could not create the project. Your details are still here; check your connection and try again." };
     }
   }, {});
+  const { createdHref } = state;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft) || syncLectio !== defaultSync || lectioConnectionId !== (defaults.length === 1 ? defaults[0].id : "");
   useEffect(() => {
+    if (createdHref) {
+      router.replace(createdHref);
+      return;
+    }
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [createdHref, dirty, router]);
+
+  if (createdHref) {
+    return (
+      <div className="space-y-2 rounded-xl border border-success/30 bg-success/5 p-4 text-sm">
+        <p className="font-medium" role="status">Project created</p>
+        <a href={createdHref} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+          Open project
+        </a>
+      </div>
+    );
+  }
 
   return (
     <ProjectDraftContext.Provider value={{ draft, setDraft, state, action, pending, onSubmit: event => {
@@ -107,13 +126,19 @@ export function NewProjectEntry(props: Props) {
       <div className="space-y-4">
         {props.lectioOptions?.length && ["book", "article"].includes(draft.kind) ? <div className="space-y-2 rounded-lg border p-4">
           <fieldset className="space-y-2" disabled={pending}>
-            <legend className="mb-2 text-sm font-medium">Create project in</legend>
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"><input type="radio" name="project-destination" className="mt-1" checked={!syncLectio} onChange={() => { setSyncLectio(false); reviewChoice.current = null; }} /><span><span className="block font-medium">Sastra only</span><span className="text-muted-foreground">You can connect it to Lectio later.</span></span></label>
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"><input type="radio" name="project-destination" className="mt-1" checked={syncLectio} onChange={() => {
-              setSyncLectio(true); reviewChoice.current = null;
-              const option = defaults.find(c => c.id === lectioConnectionId);
-              if (option?.templateId) setDraft(d => ({ ...d, planTemplateId: option.templateId! }));
-            }} /><span><span className="block font-medium">Sastra and Lectio</span><span className="text-muted-foreground">Create a new Lectio project or connect to an existing one.</span></span></label>
+            <legend id={destinationLabel} className="mb-2 text-sm font-medium">Create project in</legend>
+            <RadioGroup aria-labelledby={destinationLabel} name="project-destination" value={syncLectio ? "lectio" : "local"} onValueChange={value => {
+              if (!value) return;
+              setSyncLectio(value === "lectio");
+              reviewChoice.current = null;
+              if (value === "lectio") {
+                const option = defaults.find(c => c.id === lectioConnectionId);
+                if (option?.templateId) setDraft(d => ({ ...d, planTemplateId: option.templateId! }));
+              }
+            }}>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"><RadioGroupItem value="local" className="mt-1" /><span><span className="block font-medium">Sastra only</span><span className="text-muted-foreground">You can connect it to Lectio later.</span></span></label>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"><RadioGroupItem value="lectio" className="mt-1" /><span><span className="block font-medium">Sastra and Lectio</span><span className="text-muted-foreground">Create a new Lectio project or connect to an existing one.</span></span></label>
+            </RadioGroup>
           </fieldset>
           {syncLectio ? <><label htmlFor="new-project-lectio" className="text-sm font-medium">Lectio team</label>
           <select id="new-project-lectio" disabled={pending} className="min-h-11 w-full rounded-md border bg-background px-3 text-sm" value={lectioConnectionId} onChange={e => {

@@ -9,6 +9,7 @@ import { updatePushSchedule } from "@/lib/notifications/actions";
 import { EnablePushFlow } from "@/components/pwa/enable-push-flow";
 import { PushDevices, type PushDevice } from "@/components/settings/push-devices";
 import { TestPushButton } from "@/components/settings/test-push-button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,33 +95,23 @@ export function PushSettings({
   return (
     <Card>
       <CardContent className="space-y-5 py-4">
-        <div className="space-y-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-sm font-medium">
-              <BellRing className="size-4" />
-              Push notifications
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Get notified on this device even when the app is closed.
-            </p>
-          </div>
-          <EnablePushFlow variant="settings" />
-          {devices.length > 0 ? (
-            <div className="space-y-3 border-t pt-4">
-              <PushDevices devices={devices} />
-              <TestPushButton />
-            </div>
-          ) : null}
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <BellRing className="size-4" />
+            Push notifications
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Get notified on this device even when the app is closed.
+          </p>
         </div>
 
         <div className="space-y-3 border-t pt-4">
           <Label className="text-sm font-medium">What to send</Label>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               className="mt-0.5"
               checked={reviewSuggestions}
-              onChange={(e) => setReviewSuggestions(e.target.checked)}
+              onCheckedChange={setReviewSuggestions}
             />
             <span>
               Correspondence review suggestions
@@ -196,11 +187,10 @@ export function PushSettings({
 
           <p className="text-xs text-muted-foreground">{MODE_HINT[mode]}</p>
 
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox
               checked={onlyActive}
-              onChange={(e) => setOnlyActive(e.target.checked)}
+              onCheckedChange={setOnlyActive}
             />
             Only send push while I&apos;m active in the app
             <HelpTip label="About active-only push">
@@ -228,6 +218,18 @@ export function PushSettings({
             {pending ? "Saving…" : "Save schedule"}
           </Button>
         </div>
+
+        {devices.length > 0 ? (
+          <div className="space-y-3 border-t pt-4">
+            <PushDevices devices={devices} />
+            <TestPushButton />
+          </div>
+        ) : null}
+
+        <section className="space-y-3 border-t pt-4" aria-labelledby="push-device-heading">
+          <h2 id="push-device-heading" className="text-sm font-medium">This device</h2>
+          <EnablePushFlow variant="settings" />
+        </section>
       </CardContent>
     </Card>
   );

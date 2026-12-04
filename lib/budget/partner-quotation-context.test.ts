@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
     presentation: BudgetPresentation | null;
   },
   quotes: [] as PartnerQuotationDTO[],
+  logo: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVQ8AAAAASUVORK5CYII=", "base64"),
 }));
 vi.mock("./queries", () => ({ getBudgetData: async () => state.data }));
 vi.mock("./partner-quotation-queries", () => ({
@@ -16,12 +17,12 @@ vi.mock("./partner-quotation-queries", () => ({
 }));
 vi.mock("@/lib/workspace/queries", () => ({
   getWorkspaceSettings: async () => ({ orgName: "Example" }),
-  getWorkspaceLogoFile: async () => null,
+  getDocumentLogoFile: async () => ({ r2Key: "document-logo", mimeType: "image/png" }),
 }));
-vi.mock("@/lib/r2", () => ({ getObjectBuffer: vi.fn() }));
+vi.mock("@/lib/r2", () => ({ getObjectBuffer: async () => state.logo }));
 import { budgetApprovalFingerprint } from "./approval-fingerprint";
 import { getPartnerQuotationContext } from "./partner-quotation-context";
-import { buildAllocatedQuotationBuffer } from "./quotation-file";
+import { buildAllocatedQuotationBuffer, buildPartnerQuotationBuffer, buildQuotationBuffer } from "./quotation-file";
 
 // A partner attachment must never include another partner's work or internal budget details.
 it("exports only the selected share and refuses to reuse it after its budget changes", async () => {
@@ -114,6 +115,12 @@ it("exports only the selected share and refuses to reuse it after its budget cha
     )) as unknown as ArrayBuffer,
   );
   const sheet = workbook.getWorksheet("Quotation")!;
+  expect(workbook.model.media).toEqual([expect.objectContaining({ buffer: state.logo, extension: "png" })]);
+  for (const build of [buildQuotationBuffer, buildPartnerQuotationBuffer]) {
+    const fullWorkbook = new ExcelJS.Workbook();
+    await fullWorkbook.xlsx.load((await build("project", "Book")) as unknown as ArrayBuffer);
+    expect(fullWorkbook.model.media).toEqual(workbook.model.media);
+  }
   const content = JSON.stringify(sheet.model);
   expect(content).toContain("Translation partner");
   expect(content).toContain("Translation only");

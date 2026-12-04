@@ -2,6 +2,7 @@ import fs from "node:fs";
 import ts from "@typescript/typescript6";
 import { beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 // Execute both real actions and their shared renderer, isolating only infrastructure.
 const source = fs.readFileSync("lib/budget/actions.ts", "utf8");
@@ -51,7 +52,7 @@ beforeEach(() => {
   guard.mockResolvedValue({ user: { id: "manager" } }); pdf.mockResolvedValue(Buffer.from("PDF")); upload.mockResolvedValue(undefined);
   const deps: Record<string, unknown> = { z, db, requireRole: guard, buildInvoicePdf: pdf, putObject: upload, nextInvoiceNumber: number,
     getOrCreateBudgetSettings: vi.fn().mockResolvedValue({}), getWorkspaceSettings: vi.fn().mockResolvedValue({}), getInvoiceIssuerSnapshot: () => ({ legalName: "Issuer", contactEmail: "issuer@example.org", paymentInstructions: "Bank transfer" }),
-    mouInvoiceTaskCopy: (next: Row) => ({ title: "Invoice task", description: next.publicDescription }), taskAssignmentFields: () => ({}),
+    mouInvoiceTaskCopy: (next: Row) => ({ title: "Invoice task", description: next.publicDescription }), taskAssignmentFields: () => ({}), generatedDocumentFilename,
     todayIso: () => "2026-11-14", randomUUID: () => "new-file", buildKey: () => "key", logActivity: vi.fn(), revalidate: vi.fn(), notify: vi.fn() };
   for (const name of ["mouPayments", "invoices", "projects", "tasks", "files", "activityLog", "sharedMouGroups"]) deps[name] = name;
   for (const name of ["eq", "ne", "and", "desc", "isNull"]) deps[name] = vi.fn();

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PageHero } from "@/components/cockpit";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OutgoingAttachmentReview } from "@/components/email/outgoing-attachment-review";
@@ -92,8 +93,8 @@ export function SponsorshipDetail({ detail, options, defaultCc, today }: { detai
       </li>)}</ul>
       {record.notes && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{record.notes}</p>}
       {record.status === "draft" && <div className="space-y-3">
-        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={reviewed} disabled={generating || optimistic.pending}
-          onChange={event => setReviewed(event.target.checked)} />I reviewed the partner, books, prices, and total.</label>
+        <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox checked={reviewed} disabled={generating || optimistic.pending}
+          onCheckedChange={setReviewed} />I reviewed the partner, books, prices, and total.</label>
         <Button disabled={!reviewed || generating || optimistic.pending} onClick={() => {
           setError(null);
           startGeneration(async () => {

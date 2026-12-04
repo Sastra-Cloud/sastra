@@ -18,7 +18,7 @@ describe("isAllowedMime", () => {
   });
 
   it("still rejects unapproved media types", () => {
-    expect(isAllowedMime("audio/flac")).toBe(false);
+    expect(isAllowedMime("application/octet-stream")).toBe(false);
   });
 });
 

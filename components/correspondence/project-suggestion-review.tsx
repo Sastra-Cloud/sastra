@@ -14,6 +14,7 @@ import {
 } from "@/lib/email/actions";
 import { matchProjects } from "@/lib/imports/match";
 import type { PendingProjectSuggestion } from "@/lib/email/queries";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -229,13 +230,12 @@ export function ProjectSuggestionReview({
             <Card key={row.id} className={row.include ? "" : "opacity-60"}>
               <CardContent className="space-y-4 py-4">
                 <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-2.5 size-4 shrink-0 accent-primary"
+                  <Checkbox
+                    className="mt-2.5 pointer-coarse:after:-inset-4"
                     checked={row.include}
                     aria-label={`Create ${row.title || "this project"}`}
-                    onChange={(event) =>
-                      setRow(row.id, { include: event.target.checked })
+                    onCheckedChange={(checked) =>
+                      setRow(row.id, { include: checked })
                     }
                   />
                   <div className="grid flex-1 gap-1.5">
@@ -292,7 +292,7 @@ export function ProjectSuggestionReview({
                         })
                       }
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger aria-label="Project type" className="w-full">
                         <SelectValue>
                           {(value: string | null) =>
                             KIND_LABEL[(value ?? "other") as ProjectKind]

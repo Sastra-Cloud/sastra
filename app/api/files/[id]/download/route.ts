@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { getSession } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { files } from "@/lib/db/schema";
+import { files, invoices } from "@/lib/db/schema";
+import { fileContentDisposition, generatedDocumentFilename } from "@/lib/files/document-name";
 import { recordR2Operation } from "@/lib/ai/usage";
 import { canAccessFile } from "@/lib/chat/access";
 import { getObjectBuffer, presignGet } from "@/lib/r2";
@@ -36,7 +37,15 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // `?inline=1` serves the object inline (no attachment disposition) — used for
+  // Old generated invoices get the same download name as new ones without
+  // rewriting their immutable PDF or changing uploaded source filenames.
+  let downloadName = file.originalName;
+  if (file.mimeType === "application/pdf") {
+    const [invoice] = await db.select({ invoiceNumber: invoices.invoiceNumber, issuerSnapshot: invoices.issuerSnapshot })
+      .from(invoices).where(and(eq(invoices.renderedFileId, file.id), isNull(invoices.sourceFileId))).limit(1);
+    if (invoice?.invoiceNumber) downloadName = generatedDocumentFilename(invoice.issuerSnapshot, `invoice-${invoice.invoiceNumber}`, "pdf");
+  }
+  // `?inline=1` serves the object inline — used for
   // images and chat media. Default hands out an attachment download.
   const inline = new URL(request.url).searchParams.get("inline") === "1";
   await recordR2Operation({
@@ -57,7 +66,7 @@ export async function GET(
     return new Response(new Uint8Array(content), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": "inline",
+        "Content-Disposition": fileContentDisposition(downloadName, "inline"),
         "Content-Length": String(content.length),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
@@ -68,7 +77,7 @@ export async function GET(
     // A video may be paused or need another Range request after five minutes.
     // Match private wiki playback; each new URL still requires file access above.
     ? await presignGet(file.r2Key, undefined, /^(audio|video)\//.test(file.mimeType) ? 60 * 60 : 300)
-    : await presignGet(file.r2Key, file.originalName);
+    : await presignGet(file.r2Key, downloadName);
   const res = NextResponse.redirect(url);
   if (inline) res.headers.set("Cache-Control", file.mimeType.startsWith("audio/") ? "private, no-store" : "private, max-age=300");
   return res;

@@ -2,9 +2,9 @@
 title: "Tasks & the board"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [pinned tasks, pin task, unpin task, docked tasks, task side panel, keep tasks visible, proposal tasks, new task missing, recently assigned, assistant task refresh, from teammates, teammate request, assigned by, move to later, bring back, task permissions, private task, project manager, assigned project management, confirm printer paid, confirm payment in my work, badge breakdown, actions for you, due tasks, search tasks, find task, search my tasks, assigned to me filter, filter search results, missing task, lost task, old task, done task, reopen task, next up, shared queue, undated task, due today, today tasks, overdue tasks, your next tasks, suggestions to review, next task, handoff, more options, create task, laptop task form, task, kanban, board, column, to do, in progress, review, done, drag, move, assign, priority, due date, earliest due first, task order, reschedule, edit task, move task to project, milestone, recurring, recurring schedule, google drive, reconnect google drive, drive permission, drive loading, cancel drive, small screen, task form scrolling, task attachment, attachments, upload files, spreadsheet, retry upload, download task file, R2, upload file, attach file, working folder, license obligation, printer payment, printing coordinator, proof review, approve proof, reply to printer, budget approval, approve, request changes, wip, time tracking, comment, mention, email task, forwarded email, meeting reminder, booking link, email assistant, task suggestion, learn from email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice, waiting for payment, follow up due, source linked task]
+keywords: [pinned tasks, pin task, unpin task, docked tasks, task side panel, keep tasks visible, proposal tasks, new task missing, recently assigned, assistant task refresh, from teammates, teammate request, assigned by, move to later, bring back, task permissions, private task, project manager, assigned project management, confirm printer paid, confirm payment in my work, badge breakdown, actions for you, due tasks, search tasks, find task, search my tasks, assigned to me filter, filter search results, missing task, lost task, old task, done task, reopen task, next up, shared queue, undated task, due today, today tasks, overdue tasks, your next tasks, suggestions to review, next task, handoff, more options, create task, laptop task form, task, kanban, board, column, to do, in progress, review, done, drag, move, assign, priority, due date, earliest due first, task order, reschedule, edit task, move task to project, milestone, recurring, recurring schedule, google drive, reconnect google drive, drive permission, drive loading, cancel drive, small screen, task form scrolling, task attachment, attachments, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, upload files, spreadsheet, retry upload, download task file, R2, upload file, attach file, working folder, license obligation, printer payment, printing coordinator, proof review, approve proof, reply to printer, budget approval, approve, request changes, wip, time tracking, comment, mention, email task, forwarded email, meeting reminder, booking link, email assistant, task suggestion, learn from email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice, waiting for payment, follow up due, source linked task]
 order: 30
-summary: "Keep selected tasks visible beside your work on larger screens. Upload task attachments, link Google Drive files, or reconnect when Drive permission is missing. See undated teammate tasks and save requests for later. Understand task permissions, follow a shared Next up order without due dates, see real deadlines, search for any task, review email suggestions, confirm printer payments, and use Board and Agenda."
+summary: "Pin tasks, including My Work search results, to keep them visible on larger screens. Search your assigned tasks by default or switch to All tasks. Upload task attachments including Illustrator, InDesign, and Photoshop files, link Google Drive files, or reconnect when Drive permission is missing. See undated teammate tasks and save requests for later. Understand task permissions, follow a shared Next up order without due dates, see real deadlines, review email suggestions, confirm printer payments, and use Board and Agenda."
 ---
 
 Tasks are the unit of work. **My Work** brings your personal tasks and dated
@@ -16,11 +16,12 @@ project also keeps its own task board.
 On larger screens, **Pinned tasks** keeps selected tasks beside the page you are
 using. Open it with the panel button in the top bar. Choose **Add tasks**, then
 search your unfinished assigned tasks by title or project and select their pin
-button. You can also pin tasks from **Home** and **My Work** (Focus or Board).
-Pinning from a task row opens the panel.
+button. You can also pin tasks from **Home** and **My Work** (Focus, Board, or
+search results). Pinning from a task row opens the panel.
 
 The panel shows each project's name and the full task title. This lets you keep
 proposal instructions visible while working on a budget or another project.
+Select the project name to open its **Overview**.
 Choose **Show instructions** beside a task for its description. Use the circle
 beside the book name to finish an ordinary task. Approval, payment, and translation tasks keep their
 linked workflow controls instead.
@@ -103,7 +104,7 @@ of the preview.
 
 ### Find a task
 
-Use **Search all tasks** at the top of My Work when a task seems to be missing.
+Use the search field at the top of My Work when a task seems to be missing.
 Type at least two letters from the task title, its project name, or its
 description. Results replace the current view until you clear the search, press
 **Esc**, or choose **Focus**, **Board**, or **Agenda**.
@@ -116,13 +117,14 @@ description. Results replace the current view until you clear the search, press
   that are not assigned. Each result says why, for example **Done Sep 3, 2026**
   or **Assigned to a teammate**.
 
-Results start with **All tasks**. Choose **Assigned to me** above the results to
-hide tasks that belong to other people or have no assignee. Your tasks marked
-done more than a week ago then appear under **Done earlier**. If other tasks
-also match, a note under the results says how many, and **Show all tasks**
-brings them back. The choice stays until you leave My Work.
+Results start with **Assigned to me**. Your tasks marked done more than a week
+ago appear under **Done earlier**. Choose **All tasks** above the results to
+include tasks assigned to someone else and tasks with no assignee. If other
+tasks match your search, you can also choose **Show all tasks** below the
+results. My Work remembers the scope you choose for your account in this browser.
 
-Select a result to open its task details. If you can edit the task, you can
+Select the task title to open its details, or the project name to open its
+**Overview**. If you can edit the task, you can
 reopen done work by changing its status. Managers can also assign it back to you.
 Members can view project tasks and standalone tasks they created or are assigned.
 This includes comments, time entries, and Drive references. Managers can view and
@@ -273,10 +275,10 @@ shortcut on task cards and rows; a count shows when more Drive files are linked.
 
 Open the task and find **Attachments** below its description.
 
-- Choose **Upload files** to select documents, spreadsheets, or images from your
-  computer. Each file can be up to 50 MB. Uploads save directly to Sastra's file
-  storage (R2 or the workspace's configured storage). You do not need Google Drive
-  or a Google account. This is useful for finished files and reference copies.
+- Choose **Upload files** to select files from your computer. You can attach
+  Illustrator (`.ai`), InDesign (`.indd`, `.indt`, `.idml`), Photoshop (`.psd`),
+  documents, spreadsheets, images, and archives. Each file can be up to 50 MB.
+  Uploads save directly to Sastra's file storage. You do not need a Google account.
 - Choose **Attach from Drive** for a document your team edits in Google Drive.
   Connect your Google account if prompted. These links open the shared document
   in Drive, where its sharing permissions still apply.

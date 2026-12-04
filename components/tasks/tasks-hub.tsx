@@ -9,9 +9,9 @@ import { MyTasksList } from "@/components/tasks/my-tasks-list";
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDate } from "@/lib/format";
 import { splitTasksByAttention } from "@/lib/tasks/attention";
-import { cn } from "@/lib/utils";
 
 type Option = { id: string; name: string };
 
@@ -81,15 +81,8 @@ export function TasksHub({
       </section>
 
       {later.length > 0 ? (
-        <section className="space-y-2" aria-labelledby="later-tasks-heading">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-12 w-full justify-between rounded-lg px-3 py-2.5"
-            aria-expanded={showLater}
-            aria-controls="later-task-list"
-            onClick={() => setShowLater((value) => !value)}
-          >
+        <Collapsible render={<section />} open={showLater} onOpenChange={setShowLater} aria-labelledby="later-tasks-heading">
+          <CollapsibleTrigger render={<Button variant="outline" className="group h-auto min-h-12 w-full justify-between rounded-lg px-3 py-2.5" />}>
             <span className="flex min-w-0 items-center gap-3 text-left">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <CalendarRange className="size-4" />
@@ -105,19 +98,14 @@ export function TasksHub({
                 </span>
               </span>
             </span>
-            <ChevronDown
-              className={cn(
-                "size-4 shrink-0 text-muted-foreground transition-transform",
-                showLater && "rotate-180"
-              )}
-            />
-          </Button>
-          {showLater ? (
-            <div id="later-task-list">
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className="pt-2">
               <MyTasksList tasks={later} onOpen={setDetailTask} />
             </div>
-          ) : null}
-        </section>
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
 
       <TaskDetailDialog

@@ -1198,6 +1198,41 @@
       "when": 1794853089984,
       "tag": "0170_thick_nico_minoru",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1794956037052,
+      "tag": "0171_book_series_fundraising",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1795037579292,
+      "tag": "0172_budget_shipping_estimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1795046586400,
+      "tag": "0173_shipping_by_print_quote",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796058141598,
+      "tag": "0174_budget_approval_override",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796401751292,
+      "tag": "0175_fine_beyonder",
+      "breakpoints": true
     }
   ]
 }

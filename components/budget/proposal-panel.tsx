@@ -1,6 +1,7 @@
 "use client";
 
 import { FileLink } from "@/components/files/file-link";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 import { confirmDialog } from "@/lib/dialog-requests";
 
@@ -93,6 +94,7 @@ function statusVariant(status: string): "default" | "secondary" | "outline" {
 }
 
 export function ProposalPanel({
+  organizationName,
   quotationId,
   quotationFingerprint,
   projectId,
@@ -115,6 +117,7 @@ export function ProposalPanel({
 }: {
   /** Start the email draft once, right after a guided proposal is saved. */
   autoDraft?: boolean;
+  organizationName?: string | null;
   quotationId?: string;
   quotationFingerprint?: string;
   projectId: string;
@@ -183,9 +186,7 @@ export function ProposalPanel({
 
   const hasEmail = Boolean(recipientEmail);
   const perCopyAttachment = partnerQuoteMode === "per_copy";
-  const attachmentName = `${projectSlug}-partner-quotation.${
-    perCopyAttachment ? "pdf" : "xlsx"
-  }`;
+  const attachmentName = generatedDocumentFilename({ orgName: organizationName }, `${projectSlug}-partner-quotation`, perCopyAttachment ? "pdf" : "xlsx");
   const quotationQuery = quotationId ? `&quotation=${encodeURIComponent(quotationId)}` : "";
   const runQuery = printRunId
     ? `&run=${encodeURIComponent(printRunId)}`
@@ -530,7 +531,7 @@ export function ProposalPanel({
             {!approvalRequired
               ? "Budget approval is optional and has not been requested. This proposal can be sent normally."
               : approvalCanSend
-              ? "The current quotation has unanimous approval and can be sent."
+              ? "The current quotation is approved and can be sent."
               : approvalGateReason ??
                 "The current quotation needs unanimous approval before sending."}
           </p>

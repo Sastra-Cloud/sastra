@@ -92,12 +92,12 @@ export async function ensurePrintPaymentTask(
         projectId: row.payment.projectId,
         printRunId: row.payment.runId,
         printPaymentId: row.payment.id,
-        title: printerPaymentTaskTitle(copy, row.payment.status === "requested" ? "requested" : "planned"),
+        title: printerPaymentTaskTitle(copy, row.payment.status === "sent" ? "sent" : row.payment.status === "requested" ? "requested" : "planned"),
         description: printerPaymentTaskDescription(
           copy,
-          row.payment.status === "requested" ? "requested" : "planned"
+          row.payment.status === "sent" ? "sent" : row.payment.status === "requested" ? "requested" : "planned"
         ),
-        status: row.payment.status === "requested" ? "review" : "todo",
+        status: row.payment.status === "requested" || row.payment.status === "sent" ? "review" : "todo",
         priority: "high",
         assignedTo: assigneeId,
         dueDate: row.payment.dueDate ?? row.payment.neededByDate,
@@ -143,7 +143,7 @@ export async function syncPrintPaymentTaskStatus(
   const status =
     paymentStatus === "paid"
       ? ("done" as const)
-      : paymentStatus === "requested"
+      : paymentStatus === "requested" || paymentStatus === "sent"
         ? ("review" as const)
         : ("todo" as const);
   const [linked] = await db

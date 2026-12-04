@@ -56,6 +56,8 @@ import {
   type PodcastStage,
   type PodcastTaskStatus,
 } from "@/lib/episodes/workflow";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -348,11 +350,11 @@ export function EpisodesManager({
     });
   }
 
-  function toggleExpanded(id: string) {
+  function setEpisodeExpanded(id: string, open: boolean) {
     setExpanded((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (open) next.add(id);
+      else next.delete(id);
       return next;
     });
   }
@@ -630,21 +632,20 @@ export function EpisodesManager({
             <table className="w-full min-w-[1100px] border-collapse text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr className="border-b">
-                  <th className="w-10 px-3 py-3 text-left">
-                    <input
-                      type="checkbox"
+                  <th className="w-10 px-3 py-3 text-left pointer-coarse:px-4">
+                    <Checkbox
                       checked={allFilteredSelected}
-                      onChange={(event) => {
+                      onCheckedChange={(checked) => {
                         setSelected((current) => {
                           const next = new Set(current);
                           for (const episode of filtered) {
-                            if (event.target.checked) next.add(episode.id);
+                            if (checked) next.add(episode.id);
                             else next.delete(episode.id);
                           }
                           return next;
                         });
                       }}
-                      className="size-4 accent-primary"
+                      className="pointer-coarse:after:-inset-4"
                       aria-label="Select all filtered episodes"
                     />
                   </th>
@@ -658,8 +659,7 @@ export function EpisodesManager({
                   <th className="px-3 py-3 text-left font-medium">Readiness</th>
                 </tr>
               </thead>
-              <tbody>
-                {filtered.map((episode, index) => (
+              {filtered.map((episode, index) => (
                   <EpisodeTableRows
                     key={episode.id}
                     episode={episode}
@@ -671,33 +671,30 @@ export function EpisodesManager({
                     users={data.assignableUsers}
                     projectSlug={projectSlug}
                     pending={pending}
-                    onToggleExpand={() => toggleExpanded(episode.id)}
+                    onOpenChange={(open) => setEpisodeExpanded(episode.id, open)}
                     onSelect={(checked, shift) => toggleSelection(episode.id, index, checked, shift)}
                     run={run}
                     workflow={data}
                   />
-                ))}
-              </tbody>
+              ))}
             </table>
           </div>
 
           <div className="divide-y md:hidden">
             <div className="flex items-center justify-between bg-muted/40 px-4 py-3 text-xs">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+              <label className="flex items-center gap-2 pointer-coarse:min-h-11">
+                <Checkbox
                   checked={allFilteredSelected}
-                  onChange={(event) => {
+                  onCheckedChange={(checked) => {
                     setSelected((current) => {
                       const next = new Set(current);
                       for (const episode of filtered) {
-                        if (event.target.checked) next.add(episode.id);
+                        if (checked) next.add(episode.id);
                         else next.delete(episode.id);
                       }
                       return next;
                     });
                   }}
-                  className="size-4 accent-primary"
                 />
                 Select filtered
               </label>
@@ -715,7 +712,7 @@ export function EpisodesManager({
                 users={data.assignableUsers}
                 projectSlug={projectSlug}
                 pending={pending}
-                onToggleExpand={() => toggleExpanded(episode.id)}
+                onOpenChange={(open) => setEpisodeExpanded(episode.id, open)}
                 onSelect={(checked, shift) => toggleSelection(episode.id, index, checked, shift)}
                 run={run}
                 workflow={data}
@@ -861,7 +858,7 @@ type RowSharedProps = {
     | "editorialLabel"
     | "projectVideoRequired"
   >;
-  onToggleExpand: () => void;
+  onOpenChange: (open: boolean) => void;
   onSelect: (checked: boolean, shift: boolean) => void;
   run: (
     action: () => Promise<{ error?: string }>,
@@ -1004,17 +1001,17 @@ function deriveEpisodeRow(
 function EpisodeTableRows(props: RowSharedProps) {
   const { episode } = props;
   return (
-    <>
+    <Collapsible render={<tbody />} open={props.expanded} onOpenChange={props.onOpenChange}>
       <tr className={cn("border-b transition-colors hover:bg-muted/25", props.selected && "bg-primary/5")}>
-        <td className="px-3 py-3 align-middle">
-          <input type="checkbox" checked={props.selected} onClick={(event) => props.onSelect(event.currentTarget.checked, event.shiftKey)} onChange={() => {}} className="size-4 accent-primary" aria-label={`Select episode ${episode.name}`} />
+        <td className="px-3 py-3 align-middle pointer-coarse:px-4">
+          <Checkbox checked={props.selected} onCheckedChange={(checked, details) => props.onSelect(checked, details.reason === "press" && details.event?.shiftKey === true)} className="pointer-coarse:after:-inset-4" aria-label={`Select episode ${episode.name}`} />
         </td>
         <td className="max-w-64 px-2 py-3 align-middle">
-          <button className="group flex min-w-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={props.onToggleExpand} aria-expanded={props.expanded}>
+          <CollapsibleTrigger className="group flex min-w-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {props.expanded ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
             <span className="w-7 shrink-0 text-xs tabular-nums text-muted-foreground">{episode.orderIndex + 1}</span>
             <span className="min-w-0 truncate font-medium group-hover:underline">{episode.name}</span>
-          </button>
+          </CollapsibleTrigger>
         </td>
         <td className="px-2 py-3"><ProductionBadge status={episode.productionStatus} /></td>
         <td className="px-2 py-3"><OwnerControl episode={episode} canEdit={props.canEdit} users={props.users} pending={props.pending} run={props.run} /></td>
@@ -1024,14 +1021,12 @@ function EpisodeTableRows(props: RowSharedProps) {
         <td className="px-2 py-3"><TargetDateControl episode={episode} canEdit={props.canEdit} pending={props.pending} run={props.run} /></td>
         <td className="px-3 py-3"><Readiness episode={episode} /></td>
       </tr>
-      {props.expanded ? (
-        <tr className="border-b bg-muted/20">
-          <td colSpan={props.workflow.projectKind === "podcast" ? 9 : 8} className="p-0">
-            <StageChecklist {...props} />
-          </td>
-        </tr>
-      ) : null}
-    </>
+      <CollapsiblePanel render={<tr />} animateHeight={false} className="border-b bg-muted/20">
+        <td colSpan={props.workflow.projectKind === "podcast" ? 9 : 8} className="p-0">
+          <StageChecklist {...props} />
+        </td>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -1039,10 +1034,10 @@ function EpisodeMobileCard(props: RowSharedProps) {
   const { episode } = props;
   const nextTask = episode.tasks.find((task) => task.status !== "done" && !task.blocked);
   return (
-    <article className={cn("p-4", props.selected && "bg-primary/5")}>
-      <div className="flex items-start gap-3">
-        <input type="checkbox" checked={props.selected} onClick={(event) => props.onSelect(event.currentTarget.checked, event.shiftKey)} onChange={() => {}} className="mt-1 size-4 accent-primary" aria-label={`Select episode ${episode.name}`} />
-        <button className="min-w-0 flex-1 text-left" onClick={props.onToggleExpand} aria-expanded={props.expanded}>
+    <Collapsible render={<article />} open={props.expanded} onOpenChange={props.onOpenChange} className={cn("p-4", props.selected && "bg-primary/5")}>
+      <div className="flex items-start gap-3 pointer-coarse:gap-4">
+        <Checkbox checked={props.selected} onCheckedChange={(checked, details) => props.onSelect(checked, details.reason === "press" && details.event?.shiftKey === true)} className="mt-1 pointer-coarse:after:-inset-4" aria-label={`Select episode ${episode.name}`} />
+        <CollapsibleTrigger className="min-w-0 flex-1 text-left">
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{props.workflow.projectKind === "video_series" ? "Video" : "Episode"} {episode.orderIndex + 1}</p>
@@ -1061,10 +1056,12 @@ function EpisodeMobileCard(props: RowSharedProps) {
             </span>
             <Readiness episode={episode} />
           </div>
-        </button>
+        </CollapsibleTrigger>
       </div>
-      {props.expanded ? <StageChecklist {...props} mobile /> : null}
-    </article>
+      <CollapsiblePanel>
+        <StageChecklist {...props} mobile />
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -1239,9 +1236,9 @@ function WorkflowSettingsDialog({ open, onOpenChange, projectId, projectVideoReq
           <DialogTitle>{projectKind === "video_series" ? "Video" : "Podcast"} workflow defaults</DialogTitle>
           <DialogDescription>New and unassigned production steps use these people and backward-planned offsets. Manual task dates stay unchanged.</DialogDescription>
         </DialogHeader>
-        {projectKind === "podcast" ? <label className="flex items-center justify-between rounded-lg border p-3 text-sm">
+        {projectKind === "podcast" ? <label className="flex items-center justify-between rounded-lg border p-3 text-sm pointer-coarse:min-h-11">
           <span><span className="block font-medium">Video required by default</span><span className="text-xs text-muted-foreground">Episodes can override this individually.</span></span>
-          <input type="checkbox" checked={videoRequired} onChange={(event) => setVideoRequired(event.target.checked)} className="size-4 accent-primary" />
+          <Checkbox checked={videoRequired} onCheckedChange={setVideoRequired} />
         </label> : null}
         <div className="overflow-hidden rounded-lg border">
           <div className="grid grid-cols-[1.3fr_1fr_100px] gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">

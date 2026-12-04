@@ -36,6 +36,7 @@ function nodeText(node: WikiContentNode): string {
   if (node.type === "wikiVideo") {
     if (typeof node.attrs?.caption === "string") parts.push(node.attrs.caption);
   }
+  if (node.type === "wikiFile" && typeof node.attrs?.name === "string") parts.push(node.attrs.name);
   if (node.type === "externalEmbed" && typeof node.attrs?.url === "string") {
     parts.push(node.attrs.url);
   }

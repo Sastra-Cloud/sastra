@@ -575,6 +575,7 @@ function DraggableCard({
     // while the rest of the card still scrolls the page.
     <div
       ref={setNodeRef}
+      data-hover-actions
       className={cn(
         "group/card select-none rounded-md border bg-card p-3 shadow-xs transition-shadow hover:shadow-sm",
         saving &&
@@ -680,13 +681,14 @@ function CardBody({
             <button
               type="button"
               aria-label="Edit title"
+              data-hover-action
               title="Edit title"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => {
                 setTitleValue(t.title);
                 setEditing(true);
               }}
-              className="flex size-6 items-center justify-center rounded text-muted-foreground/50 opacity-0 transition-opacity hover:text-muted-foreground focus-visible:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100"
+              className="flex size-6 items-center justify-center rounded text-muted-foreground transition-opacity hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
             >
               <Pencil className="size-3.5" />
             </button>
@@ -794,6 +796,7 @@ function TaskMenu({
   onDelete: () => void;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const depSet = new Set(dependsOn);
   const others = allTasks.filter((t) => t.id !== task.id);
   return (
@@ -805,16 +808,16 @@ function TaskMenu({
               variant="ghost"
               size="icon-xs"
               aria-label="Task actions"
+              ref={menuTrigger}
               className="-mr-1 -mt-1 cursor-pointer"
-              // Whole card is a drag surface — keep pointer events on the menu
-              // from starting a drag so it opens reliably.
               onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
             />
           }
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end" className="w-44" finalFocus={confirmOpen ? "none" : "trigger"}>
           <DropdownMenuItem onClick={onOpen}>View details</DropdownMenuItem>
           {!isSourceControlledTask(task) ? (
             <>
@@ -882,7 +885,7 @@ function TaskMenu({
       </DropdownMenu>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
+        <DialogContent finalFocus={menuTrigger}>
           <DialogHeader>
             <DialogTitle>Delete task?</DialogTitle>
             <DialogDescription>

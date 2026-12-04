@@ -13,6 +13,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `app/(app)/settings/email/page.tsx`
 - `app/(app)/settings/layout.tsx`
 - `app/(app)/settings/lectio/page.tsx`
+- `app/(app)/settings/loading.tsx`
 - `app/(app)/settings/modules/page.tsx`
 - `app/(app)/settings/notifications/page.tsx`
 - `app/(app)/settings/page.tsx`
@@ -64,6 +65,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/email-task-preferences.tsx`
 - `components/settings/field-errors.tsx`
 - `components/settings/guidance-toggle.tsx`
+- `components/settings/hosted-plan-card.test.tsx`
 - `components/settings/hosted-plan-card.tsx`
 - `components/settings/invoice-sequence-card.tsx`
 - `components/settings/modules-settings.tsx`
@@ -94,6 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/workspace-settings-form.test.tsx`
 - `components/settings/workspace-settings-form.tsx`
 - `components/settings/workspace-setup-form.tsx`
-- `lib/auth/assurance-actions.ts`
-- `lib/auth/assurance.ts`
-... 22 more
+... 24 more

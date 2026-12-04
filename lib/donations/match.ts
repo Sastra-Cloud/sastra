@@ -3,6 +3,7 @@ import { donorMatchesParty as partyMatches } from "./proposal-match";
 import { matchDonationInvoices, type DonationInvoiceCandidate } from "./invoice-match";
 import type {
   DonationAllocationDraft,
+  DonationSeriesSuggestion,
   DonationSuggestion,
 } from "./types";
 
@@ -119,7 +120,7 @@ function exactSubset(
   return best;
 }
 
-function titleMatchesNotes(title: string, notes: string | null): boolean {
+export function titleMatchesNotes(title: string, notes: string | null): boolean {
   const normalizedTitle = normalizeDonationText(title);
   const normalizedNotes = normalizeDonationText(notes ?? "");
   if (!normalizedTitle || !normalizedNotes) return false;
@@ -130,6 +131,33 @@ function titleMatchesNotes(title: string, notes: string | null): boolean {
   if (useful.length < 2) return false;
   const hits = useful.filter((token) => normalizedNotes.includes(token)).length;
   return hits >= 2 && hits / useful.length >= 0.5;
+}
+
+/** A series suggestion needs the whole title. Partial word matches can name a different series. */
+export function buildSeriesDonationSuggestion(input: {
+  notes: string | null;
+  series: { id: string; name: string }[];
+  campaignMatch?: { id: string; name: string; label: string };
+  projectTitles: string[];
+  hasPaymentMatch: boolean;
+}): DonationSeriesSuggestion | undefined {
+  const normalized = normalizeDonationText(input.notes ?? "");
+  const note = ` ${normalized} `;
+  const namesInNote = (title: string) => {
+    const name = normalizeDonationText(title);
+    return Boolean(normalized && name && note.includes(` ${name} `));
+  };
+  const namedSeries = input.series.filter(series => namesInNote(series.name));
+  const match = input.campaignMatch ?? (namedSeries.length === 1 ? namedSeries[0] : undefined);
+  if (!match) return undefined;
+  return {
+    id: match.id,
+    name: match.name,
+    source: input.campaignMatch ? "campaign" : "note",
+    evidence: input.campaignMatch?.label,
+    conflict: input.hasPaymentMatch || namedSeries.some(series => series.id !== match.id)
+      || input.projectTitles.some(title => namesInNote(title) || Boolean(input.campaignMatch && titleMatchesNotes(title, input.notes))),
+  };
 }
 
 function draft(

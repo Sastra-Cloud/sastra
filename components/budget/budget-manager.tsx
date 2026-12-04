@@ -24,6 +24,7 @@ import {
   addCustomLine,
   deleteBudgetLine,
   resetBudgetLineRate,
+  saveShippingEstimate,
   seedDefaultBudget,
   updateBudgetLine,
   updateBudgetSettings,
@@ -48,6 +49,13 @@ import { cn } from "@/lib/utils";
 import { usePropState } from "@/hooks/use-prop-state";
 import { useSettle } from "@/hooks/use-settle";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
+import { ShippingEstimateEditor } from "./shipping-estimate-editor";
+import {
+  SHIPPING_LINE_LABEL,
+  type ShippingEstimateInput,
+  type ShippingRates,
+  type ShippingSpecs,
+} from "@/lib/budget/shipping-estimate";
 import { BudgetSetupGuide } from "./budget-setup-guide";
 import { PartnerQuotePanel } from "@/components/budget/partner-quote-panel";
 import { applyPartnerLinePatch, applyPartnerRates, type PartnerLinePatch, type PartnerRateResult } from "@/lib/budget/partner-line-state";
@@ -276,6 +284,7 @@ export function BudgetManager({
   totalAvailable = 0,
   aggregateReadOnly = false,
   printCandidates = [],
+  shippingEstimate = null,
 }: {
   projectId: string;
   slug: string;
@@ -294,6 +303,7 @@ export function BudgetManager({
   totalAvailable?: number;
   aggregateReadOnly?: boolean;
   printCandidates?: PartnerPrintCandidate[];
+  shippingEstimate?: { specs: ShippingSpecs; rates: ShippingRates } | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -451,7 +461,9 @@ export function BudgetManager({
               ? result
               : undefined;
         return canonical
-          ? replaceTemporaryBudgetItem(current, item.id, canonical)
+          ? canonical.id === item.id
+            ? applyBudgetItemMutation(current, { type: "upsert", item: canonical })
+            : replaceTemporaryBudgetItem(current, item.id, canonical)
           : current;
       },
       onSuccess: () => router.refresh(),
@@ -510,6 +522,29 @@ export function BudgetManager({
         isAutoQuantity: false,
       },
       () => addAcceptedPrintQuoteBudgetLine(quote.id)
+    );
+  }
+
+  function saveReviewedShipping(input: ShippingEstimateInput) {
+    const amount = (input.expectedTotalCents / 100).toFixed(2);
+    addLineOptimistically(
+      {
+        id: shippingLine?.id ?? `temporary-${crypto.randomUUID()}`,
+        group: "book_publishing",
+        category: "shipping_handling",
+        label: SHIPPING_LINE_LABEL,
+        partnerLabel: shippingLine?.partnerLabel ?? null,
+        partnerUnitPrice: shippingLine?.partnerUnitPrice ?? null,
+        partnerVisible: shippingLine?.partnerVisible ?? true,
+        unit: "flat",
+        quantity: "1.00",
+        unitPrice: amount,
+        amount,
+        amountSecured: shippingLine?.amountSecured ?? "0",
+        amountSpent: shippingLine?.amountSpent ?? "0",
+        isAutoQuantity: false,
+      },
+      () => saveShippingEstimate(projectId, printRunId, input),
     );
   }
 
@@ -618,7 +653,7 @@ export function BudgetManager({
     canEdit &&
     !printRunId &&
     !aggregateReadOnly &&
-    items.every((item) => item.category === "print_ship");
+    items.every((item) => item.category === "print_ship" || item.category === "shipping_handling");
   // When setup finishes, the guide is replaced by the budget it created. Show
   // the person where their costs are instead of leaving the view where it was.
   const { flash } = useSettle();
@@ -669,10 +704,31 @@ export function BudgetManager({
     </Button>
   ) : null;
 
-  if (items.length === 0 && !hasAgreementFundingContext) {
-    if (setupGuide) return <div aria-busy={pending}>{setupGuide}</div>;
-    return (
-      <div className="space-y-4" aria-busy={pending}>
+  const shippingLine = items.findLast((item) => item.category === "shipping_handling");
+  // Partner quotations use the same server snapshot as initialItems.
+  const shippingReadyToShare = shippingLine && initialItems.some((item) =>
+    item.id === shippingLine.id && Number(item.amount) === Number(shippingLine.amount)
+  );
+  const shippingEditor = canEdit && shippingEstimate ? (
+    <ShippingEstimateEditor
+      key={printRunId ?? projectId}
+      initialSpecs={shippingEstimate.specs}
+      rates={shippingEstimate.rates}
+      currency={currency}
+      savedCents={shippingLine ? Math.round(Number(shippingLine.amount) * 100) : null}
+      pending={shippingLine ? itemMutation.isPending(shippingLine.id) : false}
+      addLabel="Add shipping to budget"
+      savedLabel="In this budget"
+      onApply={saveReviewedShipping}
+      savedAction={shippingReadyToShare ? (
+        <a href="#partner-proposals" className={buttonVariants({ variant: "link", size: "sm" })}>Go to partner quotations</a>
+      ) : null}
+    />
+  ) : null;
+
+  const emptyBudget = items.length === 0 && !hasAgreementFundingContext;
+  const emptyBudgetContent = emptyBudget ? setupGuide ?? (
+      <div className="space-y-4">
         <Card
           id={printRunId ? "reprint-budget-setup" : undefined}
           className="scroll-mt-24"
@@ -747,11 +803,12 @@ export function BudgetManager({
           />
         ) : null}
       </div>
-    );
-  }
+  ) : null;
 
   return (
     <div className="space-y-5" aria-busy={pending}>
+      {shippingEditor}
+      {emptyBudget ? emptyBudgetContent : <>
       {/* Header + export */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 font-display text-lg font-semibold tracking-tight">
@@ -1108,6 +1165,7 @@ export function BudgetManager({
         partners={partners}
         canEdit={canEdit}
       />
+      </>}
     </div>
   );
 }
@@ -1625,7 +1683,7 @@ function BudgetRow({
     item.isAutoQuantity ? item.quantity : quantity,
     unitPrice
   );
-  const isStandard = item.category !== "custom";
+  const isStandard = item.category !== "custom" && item.category !== "shipping_handling";
 
   return (
     <tr className="hover:bg-muted/30">
@@ -1866,7 +1924,7 @@ function MobileBudgetRow({
     item.isAutoQuantity ? item.quantity : quantity,
     unitPrice,
   );
-  const isStandard = item.category !== "custom";
+  const isStandard = item.category !== "custom" && item.category !== "shipping_handling";
 
   return (
     <div className="space-y-3 px-3 py-3 text-sm">

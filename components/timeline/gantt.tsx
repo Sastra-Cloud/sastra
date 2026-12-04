@@ -21,6 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 import { usePropState } from "@/hooks/use-prop-state";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 export type GanttPhase = {
   id: string;
   name: string;
@@ -409,11 +411,10 @@ export function Gantt({
         </div>
         {canEdit ? (
           <label className="flex min-h-7 items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-11">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={cascade}
-              onChange={(e) => setCascade(e.target.checked)}
-              className="size-3.5 accent-[var(--primary)]"
+              onCheckedChange={setCascade}
+              className="size-3.5"
             />
             Shift later phases too
           </label>

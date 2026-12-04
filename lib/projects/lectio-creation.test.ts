@@ -2,7 +2,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ select: vi.fn(), create: vi.fn(), queue: vi.fn(), matches: vi.fn(), transaction: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 vi.mock("@/lib/auth/guards", () => ({ requireRole: async () => ({ user: { id: "manager" } }) }));
 vi.mock("@/lib/db", () => ({ db: { select: mocks.select, transaction: mocks.transaction } }));
 vi.mock("@/lib/r2", () => ({ deleteObject: vi.fn() }));
@@ -32,13 +31,13 @@ it("revalidates an existing choice before native creation, then opens mapping wi
   const data = form("existing"); data.set("lectioRemoteProjectId", "existing-lectio");
   mocks.matches.mockResolvedValueOnce({ projects: [] });
   expect(await createProject({}, data)).toHaveProperty("error"); expect(mocks.create).not.toHaveBeenCalled();
-  await expect(createProject({}, data)).rejects.toThrow("redirect:/projects/new-book/translation?lectioConnectionId=con&lectioProjectId=existing-lectio");
+  await expect(createProject({}, data)).resolves.toEqual({ createdHref: "/projects/new-book/translation?lectioConnectionId=con&lectioProjectId=existing-lectio" });
   expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.queue).not.toHaveBeenCalled();
 });
 it("preserves native-only creation when the person turns the connection off", async () => {
   mocks.matches.mockRejectedValue(new Error("Lectio is unavailable"));
   const data = form(); data.set("lectioConnectionId", "none");
-  await expect(createProject({}, data)).rejects.toThrow("redirect:/projects/new-book?created=1");
+  await expect(createProject({}, data)).resolves.toEqual({ createdHref: "/projects/new-book?created=1" });
   expect(mocks.create).toHaveBeenCalledOnce(); expect(mocks.queue).not.toHaveBeenCalled(); expect(mocks.select).not.toHaveBeenCalled(); expect(mocks.matches).not.toHaveBeenCalled();
 });
 it("rechecks creation consent before committing the native project and queues an approved new counterpart in its transaction", async () => {
@@ -47,7 +46,7 @@ it("rechecks creation consent before committing the native project and queues an
   expect(await createProject({}, data)).toHaveProperty("error"); expect(mocks.create).not.toHaveBeenCalled();
   mocks.select.mockReturnValue({ from: () => ({ where: async () => [{ id: "con", profile: { version: 1, kind: "book", planTemplateId: "template", teamWorkflowId: "workflow", stageMap: [{ stepKey: "step", phaseId: "phase" }], handoffPhaseTemplateId: null, deliverFiles: false } }] }) });
   mocks.matches.mockResolvedValue({ projects: [], allowNew: true });
-  await expect(createProject({}, data)).rejects.toThrow("redirect:/projects/new-book?created=1");
+  await expect(createProject({}, data)).resolves.toEqual({ createdHref: "/projects/new-book?created=1" });
   expect(mocks.create).toHaveBeenCalledWith("tx", expect.objectContaining({ data: expect.objectContaining({ planTemplateId: "template" }) }));
   expect(mocks.queue).toHaveBeenCalledWith("tx", "con", "native-project");
 });

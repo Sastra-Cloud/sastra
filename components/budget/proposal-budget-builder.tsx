@@ -6,11 +6,15 @@ import { useActionState, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createProposalBudget } from "@/lib/budget/proposal-actions";
+import { lineQuantity } from "@/lib/budget/compute";
+import type { ShippingEstimateInput, ShippingRates } from "@/lib/budget/shipping-estimate";
+import { ShippingEstimateEditor } from "./shipping-estimate-editor";
 import {
   proposalCostRows, proposalCostTotalCents, proposalStandardCosts,
   type ProposalBudgetDefaults, type ProposalBudgetInput, type ProposalCost,
@@ -20,7 +24,10 @@ const selectClass = "min-h-11 w-full rounded-md border border-input bg-backgroun
 const units = { words: "words", pages: "pages", cover: "cover", project: "project", flat: "flat fee" } as const;
 type DraftCost = ProposalCost & { key: string; included: boolean };
 
-export function ProposalBudgetBuilder({ defaults }: { defaults: ProposalBudgetDefaults }) {
+export function ProposalBudgetBuilder({ defaults, shippingDefaults }: {
+  defaults: ProposalBudgetDefaults;
+  shippingDefaults: { rates: ShippingRates; widthMm: number; heightMm: number };
+}) {
   const router = useRouter();
   const [requestId] = useState(() => crypto.randomUUID());
   const [title, setTitle] = useState("");
@@ -35,10 +42,14 @@ export function ProposalBudgetBuilder({ defaults }: { defaults: ProposalBudgetDe
     ...line, key: line.category, included: line.category !== "audiobook" && line.category !== "video_series",
   })));
   const [dirty, setDirty] = useState(false);
+  const [shippingEstimate, setShippingEstimate] = useState<ShippingEstimateInput>();
+  const includedShipping = kind === "book" ? shippingEstimate : undefined;
+  const shippingCurrencyMismatch = includedShipping !== undefined && currency !== shippingDefaults.rates.currency;
   const basis = { wordCount: Number(wordCount) || 0, sourcePageCount: Number(pageCount) || 0 };
   const displayed = proposalCostRows({ ...basis, lines }, defaults);
   const selected = displayed.filter((_, index) => lines[index].included);
-  const totalCents = proposalCostTotalCents(selected);
+  const costCount = selected.length + Number(includedShipping !== undefined);
+  const totalCents = proposalCostTotalCents(selected) + (shippingCurrencyMismatch ? 0 : includedShipping?.expectedTotalCents ?? 0);
   const quantitiesUnknown = selected.some(line => line.autoQuantity && (line.unit === "words" || line.unit === "pages") && line.quantity === 0);
   const money = (cents: number) => {
     const code = /^[A-Z]{3}$/.test(currency) ? currency : defaults.currency;
@@ -50,6 +61,7 @@ export function ProposalBudgetBuilder({ defaults }: { defaults: ProposalBudgetDe
     try {
       const result = await createProposalBudget({ requestId, title, description, kind, sourceLanguage, targetLanguage, currency,
         ...basis, wordsPerPage: defaults.wordsPerPage, languageExpansionFactor: defaults.languageExpansionFactor,
+        shippingEstimate: includedShipping,
         lines: lines.filter(line => line.included).map(line => ({ category: line.category, label: line.label, unit: line.unit, quantity: line.quantity, unitPrice: line.unitPrice, autoQuantity: line.autoQuantity })),
       });
       if ("error" in result) return result;
@@ -98,7 +110,7 @@ export function ProposalBudgetBuilder({ defaults }: { defaults: ProposalBudgetDe
             const automatic = line.autoQuantity && (line.unit === "words" || line.unit === "pages");
             return <div key={line.key} className={`grid min-w-0 gap-3 p-3 sm:grid-cols-[minmax(10rem,1fr)_7rem_7rem_6.5rem] sm:items-start ${line.included ? "" : "bg-muted/20"}`}>
               <div className="min-w-0 space-y-2">
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" checked={line.included} onChange={e => changeLine(line.key, { included: e.target.checked })} /><span className="break-words">{line.category === "custom" ? "Custom cost" : line.label}</span></label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><Checkbox submitOnEnter={false} checked={line.included} onCheckedChange={(checked) => changeLine(line.key, { included: checked })} /><span className="break-words">{line.category === "custom" ? "Custom cost" : line.label}</span></label>
                 {line.category === "custom" ? <Input aria-label="Custom cost name" required={line.included} maxLength={200} value={line.label} onChange={e => changeLine(line.key, { label: e.target.value })} placeholder="e.g. Printing estimate" /> : null}
                 {automatic && line.included ? <p className="text-xs text-muted-foreground">Uses the shared {line.unit === "words" ? "word count" : "page estimate"}.</p> : null}
               </div>
@@ -112,10 +124,38 @@ export function ProposalBudgetBuilder({ defaults }: { defaults: ProposalBudgetDe
         </div>
         <Button type="button" variant="outline" disabled={lines.length >= 40} onClick={() => { setDirty(true); setLines(current => [...current, { key: crypto.randomUUID(), category: "custom", label: "", unit: "flat", quantity: 1, unitPrice: 0, autoQuantity: false, included: true }]); }}><Plus className="size-4" />Add custom cost</Button>
       </div>
+      {kind === "book" ? (
+        <ShippingEstimateEditor
+          initialSpecs={{
+            widthMm: shippingDefaults.widthMm,
+            heightMm: shippingDefaults.heightMm,
+            textPages: lineQuantity("pages", { ...basis, ...defaults }),
+            copies: 0,
+            textPaper: "",
+            coverPaper: "",
+            binding: "",
+          }}
+          rates={shippingDefaults.rates}
+          currency={currency}
+          savedCents={includedShipping?.expectedTotalCents ?? null}
+          addLabel="Include shipping in proposal budget"
+          savedLabel="In this proposal budget"
+          onApply={input => { setShippingEstimate(input); setDirty(true); }}
+          savedAction={<Button type="button" variant="ghost" size="sm" onClick={() => setShippingEstimate(undefined)}>Remove from proposal budget</Button>}
+        />
+      ) : null}
     </fieldset>
-    <div className="sticky bottom-20 z-10 grid sm:bottom-3 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-background p-4 shadow-sm">
-      <div><p className="text-sm text-muted-foreground">Estimate total</p><output aria-live="polite" className="text-2xl font-semibold tabular-nums">{money(totalCents)}</output><p className="hidden text-xs text-muted-foreground sm:block">{selected.length} costs included</p>{quantitiesUnknown ? <p className="mt-1 text-xs text-warning">Word/page costs are incomplete until quantities are known.</p> : null}</div>
-      <Button type="submit" disabled={pending || !selected.length}>{pending ? "Saving proposal…" : "Save proposal budget"}</Button>
+    <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-background p-4 shadow-sm">
+      <div>
+        <p className="text-sm text-muted-foreground">Estimate total</p>
+        <output aria-live="polite" className="text-2xl font-semibold tabular-nums">{money(totalCents)}</output>
+        <p className="hidden text-xs text-muted-foreground sm:block">{costCount} costs included</p>
+      </div>
+      <Button type="submit" disabled={pending || !costCount || shippingCurrencyMismatch}>{pending ? "Saving proposal…" : "Save proposal budget"}</Button>
+      <p className={`col-span-full text-xs text-warning${quantitiesUnknown ? "" : " invisible"}`}>
+        Word/page costs are incomplete until quantities are known.
+      </p>
+      {shippingCurrencyMismatch ? <p role="alert" className="col-span-full text-sm text-destructive">Change the currency back to {shippingDefaults.rates.currency} or remove the shipping estimate.</p> : null}
       {state.error ? <p role="alert" className="col-span-full text-sm text-destructive">{state.error}</p> : null}
     </div>
     <p className="text-sm text-muted-foreground">After saving, refine the partner quote, download it, or request approval in Budget. Nothing is emailed or connected to Lectio. When approved, change the project status to Planning.</p>

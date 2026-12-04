@@ -54,7 +54,7 @@ export function settingsNavigation(access: Access): NavigationGroup[] {
     { label: "Workspace", items: [
       { href: "/settings/dictionary", label: "Voice dictionary", icon: "dictionary", description: "Names and words used in voice input." },
       { href: "/settings/team", label: "Team", icon: "members", access: "manager", description: "Invite teammates, manage workspace roles, and choose the default project team." },
-      { href: "/settings/workspace", label: "Workspace", icon: "workspace", access: "admin", description: "Organization identity and defaults for new projects." },
+      { href: "/settings/workspace", label: "Workspace", icon: "workspace", access: "admin", description: "Organization identity, project defaults, and shipping and handling rates." },
       { href: "/settings/modules", label: "Modules", icon: "settings", access: "admin", description: "Enable optional tools, including book sponsorships." },
       ...(moduleEnabled(access.enabledModules ?? [], "lectio") ? [{ href: "/settings/lectio", label: "Lectio", icon: "projects", access: "admin" as const, description: "Connect translation projects and teams." }] : []),
       { href: "/settings/standups", label: "Standups", icon: "standups", access: "manager", description: "Set up team check-ins and their schedules." },

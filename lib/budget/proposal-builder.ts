@@ -9,6 +9,8 @@ import {
   type BudgetUnit,
 } from "./compute";
 
+import { shippingEstimateInputSchema } from "./shipping-estimate";
+
 const unitSchema = z.enum(["words", "pages", "cover", "project", "flat"]);
 export const proposalCostSchema = z.object({
   category: z.enum(["translation", "proofreading", "editing", "cover_design", "typesetting", "project_management", "print_ship", "audiobook", "video_series", "custom"]),
@@ -33,7 +35,12 @@ export const proposalBudgetSchema = z.object({
   wordsPerPage: z.number().int().min(1).max(100_000),
   languageExpansionFactor: z.string().regex(/^\d+(?:\.\d{1,2})?$/).refine(value => Number(value) > 0 && Number(value) <= 999.99),
   currency: z.string().regex(/^[A-Z]{3}$/, "Use a three-letter currency code."),
-  lines: z.array(proposalCostSchema).min(1, "Include at least one cost.").max(40),
+  lines: z.array(proposalCostSchema).max(40),
+  shippingEstimate: shippingEstimateInputSchema.optional(),
+}).refine(input => input.lines.length > 0 || input.shippingEstimate !== undefined, {
+  message: "Include at least one cost.",
+}).refine(input => input.shippingEstimate === undefined || input.kind === "book", {
+  message: "Choose Book to include the shipping estimate.",
 });
 
 export type ProposalBudgetInput = z.infer<typeof proposalBudgetSchema>;

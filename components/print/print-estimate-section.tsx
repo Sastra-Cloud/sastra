@@ -19,6 +19,8 @@ import {
 } from "@/lib/print/estimate-policy";
 import { getPrintQuoteTotal } from "@/lib/print/quote-economics";
 import { listEmailDraftsForProject } from "@/lib/email/draft-store";
+import { shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
+import type { ShippingRates } from "@/lib/budget/shipping-estimate";
 import { PrintEstimatePanel } from "./print-estimate-panel";
 import { listBookSpecPresets } from "@/lib/print/spec-preset-queries";
 
@@ -26,9 +28,13 @@ import { listBookSpecPresets } from "@/lib/print/spec-preset-queries";
 export async function PrintEstimateSection({
   projectId,
   userId,
+  shippingRates,
+  hasWorkingShipping,
 }: {
   projectId: string;
   userId: string;
+  shippingRates?: ShippingRates;
+  hasWorkingShipping?: boolean;
 }) {
   const [
     runs,
@@ -118,6 +124,7 @@ export async function PrintEstimateSection({
   const sourceTexts = new Map([...quotes, ...productionQuotes].map(row => [
     row.quote.id, row.forwardedBy ? row.sourceText : latestReplyText(row.sourceText ?? ""),
   ]));
+  const runById = new Map([...runs.map(({ run }) => run), ...productionRuns].map(run => [run.id, run]));
   const toEstimateQuote = (q: typeof printQuotes.$inferSelect) => ({
     id: q.id,
     runId: q.runId,
@@ -136,11 +143,15 @@ export async function PrintEstimateSection({
     binding: q.binding,
     paymentTerms: q.paymentTerms,
     sourceThreadId: q.sourceThreadId,
+    shippingEstimate: q.shippingEstimate,
+    shippingSpecs: shippingRates ? shippingSpecsFromPrint(settings, { ...basis, languageExpansionFactor: settings.languageExpansionFactor }, runById.get(q.runId), q) : undefined,
     reviewFlags: withQuoteSourceFlag(q.reviewFlags ?? [], sourceTexts.get(q.id) ?? ""),
   });
   return (
     <PrintEstimatePanel
       projectId={projectId}
+      shippingRates={shippingRates}
+      hasWorkingShipping={hasWorkingShipping}
       contacts={contacts.map((c) => ({
         id: c.id,
         name: c.company || c.name,

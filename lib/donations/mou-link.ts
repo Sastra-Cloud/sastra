@@ -9,6 +9,18 @@ export type DonationMouLinkOption = {
   amountUnset?: boolean;
 };
 
+/** A posted project donation that can answer one of these expected payments. */
+export type ReceivedFundingOption = {
+  receiptId: string;
+  allocationId: string;
+  amount: string;
+  currency: string;
+  receivedDate: string | null;
+  source: string | null;
+  availableAmount: string;
+  paymentIds: string[];
+};
+
 /** Manual links stay within one project, print scope, and currency. */
 export function donationMouLinkOptions(
   receipt: { projectId: string; printRunId: string | null; currency: string },

@@ -6,7 +6,7 @@ import type {
   BudgetSettings,
 } from "@/lib/budget/queries";
 import type { PartnerQuotationDTO } from "./partner-quotations";
-import { partnerQuotePrices } from "./print-options";
+import { partnerBaseItems, partnerQuotePrices } from "./print-options";
 
 function decimal(value: string | number | null | undefined): string | null {
   if (value == null) return null;
@@ -24,6 +24,10 @@ export function budgetApprovalFingerprint(
   presentation?: BudgetPresentation | null,
   partnerQuotations: PartnerQuotationDTO[] = [],
 ): string {
+  // Tier shipping means the proposal uses its own print and freight snapshots.
+  // Keep the legacy hash for proposals that still use the shared shipping line.
+  const optionShipping = presentation?.mode === "itemized" && presentation.printOptions?.some(option => option.shippingCostCents !== undefined);
+  const publicItems = optionShipping ? partnerBaseItems(items, presentation.printOptions) : items;
   const quotation = {
     ...(partnerQuotations.length
       ? {
@@ -66,7 +70,7 @@ export function budgetApprovalFingerprint(
       partnerContactId: settings.partnerContactId,
       workDescription: settings.workDescription,
     },
-    items: items.map((item) => ({
+    items: publicItems.map((item) => ({
       printRunId: item.printRunId,
       group: item.group,
       category: item.category,

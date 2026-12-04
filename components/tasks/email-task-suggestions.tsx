@@ -258,7 +258,7 @@ export function EmailTaskSuggestions({
                         })
                       }
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger aria-label="Priority" className="w-full">
                         <SelectValue>
                           {(value: string | null) =>
                             value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : "Medium"
@@ -283,7 +283,7 @@ export function EmailTaskSuggestions({
                         })
                       }
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger aria-label="Project" className="w-full">
                         <SelectValue>
                           {(value: string | null) =>
                             !value || value === NO_PROJECT
@@ -309,7 +309,7 @@ export function EmailTaskSuggestions({
                         if (value) patchDraft(suggestion.id, { assignedTo: value });
                       }}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger aria-label="Assignee" className="w-full">
                         <SelectValue>
                           {(value: string | null) =>
                             assignees.find((assignee) => assignee.id === value)?.name ?? "Assignee"

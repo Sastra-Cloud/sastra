@@ -3,11 +3,13 @@
 import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronsUpDown, Loader2, Mail, Plus, Send, Sparkles } from "lucide-react";
-import { Combobox } from "@base-ui/react/combobox";
+import { Loader2, Mail, Plus, Send, Sparkles } from "lucide-react";
+import { Combobox } from "@/components/ui/combobox";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { toast } from "sonner";
 import { draftPrintEstimate } from "@/lib/print/estimate-actions";
 import {
+  savePrintEstimateShipping,
   stopUsingPrintEstimateQuote,
   selectPrintEstimateQuote,
 } from "@/lib/print/estimate-review-actions";
@@ -24,6 +26,8 @@ import { useSettle, useSuccessBeat } from "@/hooks/use-settle";
 import { DoneCheck } from "@/components/ui/done-check";
 import { uploadFile } from "@/lib/files/upload-client";
 import { MAX_REFERENCE_PDF_BYTES } from "@/lib/print/estimate-policy";
+import type { ShippingRates, ShippingSpecs } from "@/lib/budget/shipping-estimate";
+import { quoteShippingPreview, shippingForQuote, type QuoteShipping, type QuoteShippingDraft } from "@/lib/print/quote-shipping";
 import { getPrintQuoteTotal } from "@/lib/print/quote-economics";
 import type { PrintReviewFlag } from "@/lib/print/review-flags";
 import { confirmDialog } from "@/lib/dialog-requests";
@@ -83,6 +87,8 @@ export type EstimateQuote = {
   paymentTerms: string | null;
   sourceThreadId: string | null;
   reviewFlags: PrintReviewFlag[];
+  shippingSpecs?: ShippingSpecs;
+  shippingEstimate?: QuoteShipping | null;
 };
 const ESTIMATE_REVIEW_HINTS: Record<PrintReviewFlag["kind"], string> = {
   regex_disagrees: "The quote could be read in more than one way. Check the quantities, prices, and specifications against the original.",
@@ -111,6 +117,8 @@ export function PrintEstimatePanel({
   trimHeightIn,
   measurementUnit,
   specPresets,
+  shippingRates,
+  hasWorkingShipping,
   reviewedPrintQuote,
   requests,
   quotes,
@@ -123,6 +131,8 @@ export function PrintEstimatePanel({
   trimHeightIn: string;
   measurementUnit: MeasurementUnit;
   specPresets: PrintSpecPreset[];
+  shippingRates?: ShippingRates;
+  hasWorkingShipping?: boolean;
   reviewedPrintQuote: {
     currency: string;
     total: number;
@@ -270,7 +280,12 @@ export function PrintEstimatePanel({
     : null;
 
   return (
-    <Card id="print-budget-estimate">
+    <Collapsible
+      render={<Card data-slot="card" />}
+      id="print-budget-estimate"
+      open={intakeOpen}
+      onOpenChange={(open) => { setIntakeOpen(open); if (open) setOpen(false); }}
+    >
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -281,11 +296,9 @@ export function PrintEstimatePanel({
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" disabled={pending || !!compose}
-            aria-expanded={intakeOpen} aria-controls={`${prefix}-intake`}
-            onClick={() => { setIntakeOpen(!intakeOpen); if (!intakeOpen) setOpen(false); }}>
+          <CollapsibleTrigger render={<Button variant="outline" size="sm" />} disabled={pending || !!compose}>
             <Sparkles className="size-4" /> {intakeOpen ? "Close quote intake" : "Add quote with AI"}
-          </Button>
+          </CollapsibleTrigger>
           <Button
             variant="outline"
             size="sm"
@@ -299,7 +312,9 @@ export function PrintEstimatePanel({
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        <PrintEstimateIntake id={`${prefix}-intake`} open={intakeOpen} projectId={projectId} contacts={contacts} onSaved={() => setIntakeOpen(false)} />
+        <CollapsiblePanel keepMounted id={`${prefix}-intake`}>
+          <PrintEstimateIntake projectId={projectId} contacts={contacts} onSaved={() => setIntakeOpen(false)} />
+        </CollapsiblePanel>
         <p className="text-sm text-muted-foreground">
           {reviewedPrintQuote
             ? `The budget uses the reviewed print run quote: ${reviewedPrintQuote.currency} ${reviewedPrintQuote.total.toLocaleString(undefined, { minimumFractionDigits: 2 })} for ${reviewedPrintQuote.quantityCps?.toLocaleString() ?? "the quoted"} copies. `
@@ -309,6 +324,9 @@ export function PrintEstimatePanel({
           A reviewed first-print quote takes precedence in the budget. Estimates
           never create payments or actual spend.
         </p>
+        {hasWorkingShipping && !reviewedPrintQuote && shippingRates && visibleQuotes.some(quote => quote.shippingSpecs) ? (
+          <p className="text-xs text-muted-foreground">Selecting a quantity with shipping updates the shipping line in the working budget.</p>
+        ) : null}
         {open ? (
           <form
             className="space-y-4 rounded-lg border p-4"
@@ -319,24 +337,31 @@ export function PrintEstimatePanel({
           >
             <div className="space-y-2">
               <Label htmlFor={`${prefix}-same-specs`}>Same specs as…</Label>
-              <Combobox.Root items={specPresets} value={selectedPreset}
-                itemToStringLabel={book => book.projectTitle} isItemEqualToValue={(a, b) => a.id === b.id}
-                onValueChange={copySpecs} disabled={pending || !specPresets.length}>
-                <div className="relative max-w-xl">
-                  <Combobox.Input id={`${prefix}-same-specs`} placeholder="Search books with saved specs…"
-                    className="h-11 w-full rounded-md border border-input bg-background pl-3 pr-11 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm" />
-                  <Combobox.Trigger type="button" aria-label="Show books with saved specs" className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronsUpDown aria-hidden className="size-4" /></Combobox.Trigger>
-                </div>
-                <Combobox.Portal><Combobox.Positioner sideOffset={4} className="isolate z-50">
-                  <Combobox.Popup className="max-h-[min(20rem,var(--available-height))] w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-                    <Combobox.Empty className="p-3 text-sm text-muted-foreground">No matching books with saved specifications.</Combobox.Empty>
-                    <Combobox.List>{(book: PrintSpecPreset) => <Combobox.Item key={book.id} value={book} className="flex min-h-11 cursor-default items-start justify-between gap-3 rounded-sm px-3 py-2.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
-                      <span className="min-w-0 break-words"><span className="block font-medium">{book.projectTitle}</span><span className="mt-1 block text-xs text-muted-foreground">{[formatTrimSize(book.trimWidthIn, book.trimHeightIn, unit), book.textPaper, book.coverPaper, book.binding].filter(Boolean).join(" · ")}</span></span>
-                      <Combobox.ItemIndicator><Check aria-hidden className="size-4 shrink-0" /></Combobox.ItemIndicator>
-                    </Combobox.Item>}</Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner></Combobox.Portal>
-              </Combobox.Root>
+              <Combobox
+                options={specPresets}
+                value={selectedPreset}
+                getLabel={book => book.projectTitle}
+                onValueChange={copySpecs}
+                disabled={pending || !specPresets.length}
+                inputProps={{
+                  id: `${prefix}-same-specs`,
+                  placeholder: "Search books with saved specs…",
+                  className: "h-11 w-full rounded-md border border-input bg-background pl-3 pr-11 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm",
+                }}
+                triggerLabel="Show books with saved specs"
+                controlClassName="max-w-xl"
+                contentClassName="max-h-[min(20rem,var(--available-height))]"
+                optionClassName="items-start"
+                empty="No matching books with saved specifications."
+                renderOption={book => (
+                  <span className="min-w-0 break-words">
+                    <span className="block font-medium">{book.projectTitle}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {[formatTrimSize(book.trimWidthIn, book.trimHeightIn, unit), book.textPaper, book.coverPaper, book.binding].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                )}
+              />
               <p className="text-xs text-muted-foreground">{specSource
                 ? sizeCopied ? `Specs copied from ${specSource.projectTitle}. You can change every field below.` : `Paper, cover, and binding prefilled from ${specSource.projectTitle}. Your project's book size is kept.`
                 : "No saved book specifications yet. Enter them below to start."}</p>
@@ -696,8 +721,9 @@ export function PrintEstimatePanel({
                   .sort((a, b) => (a.quantityCps ?? Infinity) - (b.quantityCps ?? Infinity))
                   .map((q) => (
                     <EstimateQuoteReview
-                      key={`${q.id}:${q.reviewStatus}:${q.totalAmount}`}
+                      key={`${q.id}:${q.reviewStatus}:${q.totalAmount}:${JSON.stringify(q.shippingEstimate ?? null)}`}
                       quote={q}
+                      shippingRates={shippingRates}
                       pending={pending || rejected.isPending(q.id)}
                       fromPrintRun={request.fromPrintRun}
                       onUse={(values) =>
@@ -713,6 +739,17 @@ export function PrintEstimatePanel({
                           toast.success(
                             "Budget estimate updated; no payment created",
                           );
+                          router.refresh();
+                        })
+                      }
+                      onSaveShipping={(values) =>
+                        run("Saving shipping estimate…", async () => {
+                          const result = await savePrintEstimateShipping(q.id, values);
+                          if (result.error) {
+                            toast.error(result.error);
+                            return;
+                          }
+                          toast.success("Shipping saved for this quantity");
                           router.refresh();
                         })
                       }
@@ -837,26 +874,47 @@ export function PrintEstimatePanel({
           </p>
         ) : null}
       </CardContent>
-    </Card>
+    </Collapsible>
   );
+}
+
+function shippingInputAmounts(savedShipping: QuoteShipping | null) {
+  const handling = savedShipping?.handlingCents;
+  return {
+    freight: savedShipping?.mode === "fixed" ? ((savedShipping.amountCents - (handling ?? 0)) / 100).toFixed(2) : "",
+    handling: !savedShipping || savedShipping.usesWorkspaceHandling ? ""
+      : handling !== undefined ? (handling / 100).toFixed(2)
+        : savedShipping.mode === "calculate" ? "" : "0.00",
+  };
+}
+
+function centsFromInput(input: string) {
+  const amount = Number(input);
+  const cents = Math.round(amount * 100);
+  return input !== "" && Number.isSafeInteger(cents) && amount >= 0 && cents / 100 === amount ? cents : undefined;
 }
 
 function EstimateQuoteReview({
   quote,
   pending,
   fromPrintRun,
+  shippingRates,
   onUse,
+  onSaveShipping,
   onClear,
   onReject,
 }: {
   quote: EstimateQuote;
   pending: boolean;
   fromPrintRun: boolean;
+  shippingRates?: ShippingRates;
   onUse: (values: {
     quantityCps: number;
     totalAmount: number;
     currency: string;
+    shipping?: QuoteShippingDraft;
   }) => void;
+  onSaveShipping: (values: { quantityCps: number; currency: string; shipping: QuoteShippingDraft }) => void;
   onClear: () => void;
   onReject: () => void;
 }) {
@@ -867,15 +925,65 @@ function EstimateQuoteReview({
   );
   const [currency, setCurrency] = useState(quote.currency);
   const chosen = quote.reviewStatus === "estimated";
+  const savedShipping = shippingForQuote(quote);
+  const [shippingMode, setShippingMode] = useState<QuoteShipping["mode"]>(savedShipping?.mode ?? "calculate");
+  const [packedCbm, setPackedCbm] = useState(String(savedShipping?.packedCbm ?? ""));
+  const [fixedAmount, setFixedAmount] = useState(() => shippingInputAmounts(savedShipping).freight);
+  const [handlingAmount, setHandlingAmount] = useState(() => shippingInputAmounts(savedShipping).handling);
+  const [shippingEdited, setShippingEdited] = useState(false);
+  const copies = Number(quantity);
+  const sameTier = copies === quote.quantityCps && currency === quote.currency;
+  const handlingCents = handlingAmount === "" ? null : centsFromInput(handlingAmount);
+  const shippingDraft = {
+    mode: shippingMode,
+    packedCbm: shippingMode === "calculate" && packedCbm !== "" ? Number(packedCbm) : undefined,
+    fixedCents: shippingMode === "fixed" ? centsFromInput(fixedAmount) : undefined,
+    handlingCents,
+  };
+  const shipping = shippingRates && quote.shippingSpecs && handlingCents !== undefined
+    ? !shippingEdited && sameTier && savedShipping
+      ? savedShipping
+      : quoteShippingPreview(shippingDraft, { ...quote.shippingSpecs, copies }, currency, shippingRates)
+    : null;
+  const reviewShipping = shipping && (shippingEdited || !sameTier || !savedShipping)
+    ? { ...shippingDraft, expectedCents: shipping.amountCents }
+    : undefined;
+  const money = (cents: number) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
+  const officeHandling = shipping?.handlingCents;
+  const freightCents = shipping ? shipping.amountCents - (shipping.handlingCents ?? 0) : null;
+  const defaultHandling = shippingRates?.currency === currency ? shippingRates.handlingFee : 0;
+
+  function saveShipping() {
+    if (reviewShipping) onSaveShipping({ quantityCps: copies, currency, shipping: reviewShipping });
+  }
+
+  function changeCurrency(value: string) {
+    setCurrency(value);
+    if (value !== currency) resetTierOverrides(copies, value);
+  }
+
+  function resetTierOverrides(nextCopies: number, nextCurrency: string) {
+    const original = nextCopies === quote.quantityCps && nextCurrency === quote.currency ? savedShipping : null;
+    if (!original && shippingMode !== "fixed" && packedCbm === "" && handlingAmount === "") return;
+    setShippingMode(original?.mode ?? "calculate");
+    setPackedCbm(String(original?.packedCbm ?? ""));
+    const amounts = shippingInputAmounts(original);
+    setFixedAmount(amounts.freight);
+    setHandlingAmount(amounts.handling);
+    setShippingEdited(false);
+  }
+
   return (
     <form
       className="space-y-3 rounded-lg bg-muted/30 p-3"
       onSubmit={(e) => {
         e.preventDefault();
+        if (chosen || (shippingEdited && !shipping)) return;
         onUse({
-          quantityCps: Number(quantity),
+          quantityCps: copies,
           totalAmount: Number(total),
           currency,
+          shipping: reviewShipping,
         });
       }}
     >
@@ -922,10 +1030,14 @@ function EstimateQuoteReview({
             id={`${id}-qty`}
             type="number"
             min="1"
+            max="2147483647"
             required
             value={quantity}
             disabled={chosen || pending}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              if (Number(e.target.value) !== copies) resetTierOverrides(Number(e.target.value), currency);
+            }}
           />
         </div>
         <div className="space-y-1">
@@ -949,14 +1061,122 @@ function EstimateQuoteReview({
             required
             value={currency}
             disabled={chosen || pending}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            onChange={(e) => changeCurrency(e.target.value.toUpperCase())}
           />
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="submit" disabled={pending || chosen}>
-          Use for budget estimate
-        </Button>
+      {shippingRates && quote.shippingSpecs ? (
+        <div className="space-y-2 rounded-lg border bg-background/40 px-3 py-2">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-live="polite">
+            <div className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{
+              shipping?.mode === "calculate"
+                ? officeHandling === undefined ? "Estimated shipping and handling" : "Estimated freight"
+                : officeHandling === undefined ? "Shipping and handling" : "Freight"
+            }</dt><dd className="font-medium tabular-nums">{
+              shipping?.mode === "included" ? "Included by printer"
+                : shipping?.mode === "exclude" ? "Left out"
+                  : freightCents === null ? "Needs details" : money(freightCents)
+            }</dd></div>
+            {officeHandling !== undefined ? (
+              <div className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">Office handling</dt><dd className="font-medium tabular-nums">{money(officeHandling)}</dd></div>
+            ) : null}
+            {shipping && Number(total) > 0 ? (
+              <div className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">Printing, freight and handling</dt><dd className="font-semibold tabular-nums">{money(Math.round(Number(total) * 100) + shipping.amountCents)}</dd></div>
+            ) : null}
+          </dl>
+          <details>
+            <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs font-medium text-primary underline underline-offset-4">Shipping details</summary>
+            <div className="grid gap-3 pb-1 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-shipping-method`}>Shipping method</Label>
+                <select
+                  id={`${id}-shipping-method`}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
+                  value={shippingMode}
+                  disabled={pending}
+                  onChange={e => { setShippingMode(e.target.value as QuoteShipping["mode"]); setShippingEdited(true); }}
+                >
+                  <option value="calculate">Estimate from print specs</option>
+                  <option value="fixed">Enter a shipping cost</option>
+                  <option value="included">Included in printer price</option>
+                  <option value="exclude">Leave shipping out</option>
+                </select>
+              </div>
+              {shippingMode === "calculate" || shippingMode === "fixed" ? (
+                <div className="space-y-1">
+                  <Label htmlFor={`${id}-shipping-amount`}>{shippingMode === "calculate" ? "Known packed volume (m³)" : `Quoted freight (${currency})`}</Label>
+                  <Input
+                    id={`${id}-shipping-amount`}
+                    type="number"
+                    min={0}
+                    step={shippingMode === "calculate" ? "any" : "0.01"}
+                    value={shippingMode === "calculate" ? packedCbm : fixedAmount}
+                    placeholder={shippingMode === "calculate" ? "Optional" : "Enter total"}
+                    disabled={pending}
+                    onChange={e => {
+                      if (shippingMode === "calculate") setPackedCbm(e.target.value);
+                      else setFixedAmount(e.target.value);
+                      setShippingEdited(true);
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-handling-amount`}>Office handling fee ({currency})</Label>
+                <Input
+                  id={`${id}-handling-amount`}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  aria-describedby={`${id}-handling-help`}
+                  aria-invalid={handlingCents === undefined}
+                  value={handlingAmount}
+                  placeholder={defaultHandling.toFixed(2)}
+                  disabled={pending}
+                  onChange={e => {
+                    setHandlingAmount(e.target.value);
+                    setShippingEdited(true);
+                  }}
+                />
+                <p id={`${id}-handling-help`} className="text-xs text-muted-foreground">
+                  {handlingCents === undefined ? "Enter a fee of zero or more, with up to two decimal places."
+                    : shippingRates.currency === currency ? "One fee for office costs like truck rental. Leave blank to use the workspace fee."
+                      : `Enter the office fee in ${currency}. The workspace fee uses ${shippingRates.currency}.`}
+                </p>
+              </div>
+              {shippingMode === "calculate" ? <p className="text-xs text-muted-foreground sm:col-span-2">
+                {currency !== shippingRates.currency ? `Rates are in ${shippingRates.currency}. Enter a shipping cost in ${currency}.`
+                  : shipping ? `${shipping.estimatedCbm?.toLocaleString(undefined, { maximumFractionDigits: 4 })} m³ packed volume × workspace freight rate. Check the carrier’s minimum and delivery charges.`
+                    : "Enter the printer’s packed volume or confirm the size, page count, and copies."}
+              </p> : null}
+              <div className="sm:col-span-2">
+                {sameTier && savedShipping?.mode === "calculate" && shippingMode === "calculate" && !shippingEdited ? (
+                  <Button type="button" variant="ghost" size="sm" className="mr-2" disabled={pending} onClick={() => setShippingEdited(true)}>
+                    Recalculate estimate
+                  </Button>
+                ) : null}
+                {!chosen ? (
+                  <Button type="button" variant="outline" size="sm" disabled={!sameTier || !reviewShipping || pending} onClick={saveShipping}>
+                    Save shipping for this quantity
+                  </Button>
+                ) : null}
+                {!sameTier ? <p className="mt-1 text-xs text-muted-foreground">Choose Use for budget estimate to save revised copies or currency with shipping.</p> : null}
+                {chosen ? <p className="mt-1 text-xs text-muted-foreground">Updates the working budget.</p> : null}
+              </div>
+            </div>
+          </details>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {chosen ? (reviewShipping || shippingEdited) && (
+          <Button size="sm" type="button" disabled={pending || !reviewShipping} onClick={saveShipping}>
+            Use shipping in budget
+          </Button>
+        ) : (
+          <Button size="sm" type="submit" disabled={pending || (shippingEdited && !shipping)}>
+            Use for budget estimate
+          </Button>
+        )}
         {!fromPrintRun || chosen ? (
           <Button
             size="sm"

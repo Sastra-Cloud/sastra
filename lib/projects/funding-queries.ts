@@ -7,6 +7,9 @@ import { committedFundingTotal } from "@/lib/budget/compute";
 import { db } from "@/lib/db";
 import {
   budgetItems,
+  bookSeries,
+  bookSeriesBooks,
+  bookSeriesTransfers,
   fundingReceipts,
   mouPayments,
   sharedMouMemberships,
@@ -17,6 +20,7 @@ import type { ProjectFundingSummary } from "./print-funding";
 
 export type ProjectFundingSummaryRow = ProjectFundingSummary & {
   projectId: string;
+  seriesAssigned: number;
 };
 
 /** Read-only financial evidence for compact project funding summaries. */
@@ -33,6 +37,7 @@ export async function listProjectFundingSummaries(
     linkedPaymentReceipts,
     linkedSharedReceipts,
     donationPromises,
+    seriesFunding,
   ] = await Promise.all([
     db
       .select({
@@ -104,6 +109,14 @@ export async function listProjectFundingSummaries(
       )
       .where(inArray(fundingReceipts.projectId, projectIds)),
     openDonationPromisesByProject(projectIds),
+    db.select({
+      projectId: bookSeriesBooks.projectId, currency: bookSeries.currency,
+      amount: sql<string>`sum(${bookSeriesTransfers.net})`,
+    }).from(bookSeriesTransfers)
+      .innerJoin(bookSeriesBooks, eq(bookSeriesBooks.id, bookSeriesTransfers.bookId))
+      .innerJoin(bookSeries, eq(bookSeries.id, bookSeriesBooks.seriesId))
+      .where(inArray(bookSeriesBooks.projectId, projectIds))
+      .groupBy(bookSeriesBooks.projectId, bookSeries.currency),
   ]);
 
   const budgetMap = new Map(budgetRows.map((row) => [row.projectId, row]));
@@ -128,12 +141,16 @@ export async function listProjectFundingSummaries(
     receiptMap.set(row.projectId, current);
   }
   const sharedMap = new Map(sharedRows.map((row) => [row.projectId, row]));
+  const seriesMap = Map.groupBy(seriesFunding, row => row.projectId);
 
   return projectIds.map((projectId) => {
     const budget = budgetMap.get(projectId);
     const payments = paymentMap.get(projectId);
     const receipts = receiptMap.get(projectId);
     const shared = sharedMap.get(projectId);
+    const assignments = seriesMap.get(projectId) ?? [];
+    const currency = budget?.currency ?? payments?.currency ?? receipts?.currency ?? assignments[0]?.currency ?? "USD";
+    const seriesAssigned = Number(assignments.find(row => row.currency === currency)?.amount ?? 0);
     return {
       projectId,
       needed: budget?.needed ?? 0,
@@ -142,14 +159,14 @@ export async function listProjectFundingSummaries(
         (payments?.scheduled ?? 0) +
           (shared?.committed ?? 0) +
           (donationPromises.get(projectId) ?? 0),
-        receipts?.standaloneReceived ?? 0
+        (receipts?.standaloneReceived ?? 0) + seriesAssigned
       ),
-      received: receipts?.received ?? 0,
+      received: (receipts?.received ?? 0) + seriesAssigned,
+      seriesAssigned,
       spent: budget?.spent ?? 0,
       printNeeded: budget?.printNeeded ?? 0,
       printSecured: budget?.printSecured ?? 0,
-      currency:
-        budget?.currency ?? payments?.currency ?? receipts?.currency ?? "USD",
+      currency,
     };
   });
 }

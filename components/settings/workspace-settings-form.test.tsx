@@ -15,6 +15,7 @@ import type { WorkspaceSettings } from "@/lib/workspace/queries";
 const settings = {
   orgName: "Ministry", orgAliases: [], internalEmailDomains: [], accentColor: "#B65C3A", logoFileId: null,
   legalName: "Legal ministry", sourceLanguage: "English", targetLanguage: "Khmer", timezone: "Asia/Phnom_Penh",
+  rateShippingPerCbm: "189.00", shippingHandlingFee: "0.00",
   defaultCurrency: "USD", defaultCcEmails: [], invoicePaymentDetails: null, workDays: [1, 2, 3, 4, 5],
   workHoursStart: 480, workHoursEnd: 960, weeklyDigestDay: 1, weeklyDigestTime: "09:00", defaultFundingDeductionBps: 1300,
 } as unknown as WorkspaceSettings;
@@ -40,9 +41,11 @@ it("uses one save for branding, defaults, and numbering, preserving edits and fo
     await edit("orgName", "Updated ministry");
     await edit("legalName", "Updated legal name");
     await edit("preparedByNote", "Prepared by the team");
+    await edit("rateShippingPerCbm", "197.50");
+    await edit("shippingHandlingFee", "25");
     await act(() => { submit(); submit(); });
     expect(mocks.update).toHaveBeenCalledOnce();
-    expect(mocks.update.mock.calls[0]).toEqual([expect.objectContaining({ orgName: "Updated ministry", legalName: "Updated legal name", sourceLanguage: "English", targetLanguage: "Khmer", preparedByNote: "Prepared by the team", invoiceSequence: undefined })]);
+    expect(mocks.update.mock.calls[0]).toEqual([expect.objectContaining({ orgName: "Updated ministry", legalName: "Updated legal name", sourceLanguage: "English", targetLanguage: "Khmer", preparedByNote: "Prepared by the team", rateShippingPerCbm: 197.5, shippingHandlingFee: 25, invoiceSequence: undefined })]);
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     await act(() => resolve({ error: "Check the highlighted settings.", fieldErrors: { targetLanguage: "Enter the primary target language." } }));
     expect(document.activeElement).toBe(form.querySelector('[name="targetLanguage"]'));

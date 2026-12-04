@@ -1,10 +1,11 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button"
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
+import { cloneElement } from "react"
 
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[background-color,border-color,box-shadow,color,scale] duration-150 ease-out outline-none select-none active:not-disabled:not-aria-[haspopup]:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[background-color,border-color,box-shadow,color,scale] duration-150 ease-out outline-none select-none pointer-coarse:min-h-11 active:not-disabled:not-aria-[haspopup]:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -25,12 +26,12 @@ const buttonVariants = cva(
         xs: "h-8 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-9 gap-1 rounded-[min(var(--radius-md),12px)] px-3 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-11 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        icon: "size-10",
+        icon: "size-10 pointer-coarse:min-w-11",
         "icon-xs":
-          "size-8 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+          "size-8 rounded-[min(var(--radius-md),10px)] pointer-coarse:min-w-11 in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
-          "size-9 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-11",
+          "size-9 rounded-[min(var(--radius-md),12px)] pointer-coarse:min-w-11 in-data-[slot=button-group]:rounded-lg",
+        "icon-lg": "size-11 pointer-coarse:min-w-11",
       },
     },
     defaultVariants: {
@@ -40,15 +41,39 @@ const buttonVariants = cva(
   }
 )
 
+type ButtonPrimitiveProps = React.ComponentProps<typeof ButtonPrimitive>
+type ButtonProps = Omit<ButtonPrimitiveProps, "onClick"> &
+  VariantProps<typeof buttonVariants> & {
+    "data-slot"?: string
+    nativeButton?: boolean
+    onClick?: React.MouseEventHandler<HTMLButtonElement>
+  }
+
 function Button({
   className,
   variant = "default",
   size = "default",
+  "data-slot": slot,
+  nativeButton,
+  onClick,
+  render,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps) {
+  // UI SDK detects the rendered element.
+  void nativeButton
+
+  // UI SDK gives the element passed to render precedence over its own slot.
+  let element = render
+  if (slot !== undefined) {
+    element = typeof render === "function"
+      ? (elementProps, state) => render({ ...elementProps, "data-slot": slot }, state)
+      : cloneElement<{ "data-slot"?: string }>(render ?? <button />, { "data-slot": slot })
+  }
+
   return (
     <ButtonPrimitive
-      data-slot="button"
+      onClick={onClick as React.MouseEventHandler<HTMLElement>}
+      render={element}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

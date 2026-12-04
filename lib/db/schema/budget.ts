@@ -69,6 +69,8 @@ export const budgetItems = pgTable(
       .default("0"),
     currency: text("currency").notNull().default("USD"),
     notes: text("notes"),
+    /** Quote that supplied the working shipping amount, retained if the quote is removed. */
+    shippingQuoteId: uuid("shipping_quote_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -263,6 +265,14 @@ export const budgetApprovalRequests = pgTable(
       Exclude<BudgetApprovalRequestStatus, "superseded">
     >(),
     approvedAt: timestamp("approved_at"),
+    // A super admin may approve a round without waiting for every approver.
+    // Assignment decisions stay as the approvers left them; these record who
+    // released the round, when, and why.
+    overriddenById: text("overridden_by_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
+    overriddenAt: timestamp("overridden_at"),
+    overrideReason: text("override_reason"),
     supersededAt: timestamp("superseded_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),

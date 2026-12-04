@@ -1,69 +1,94 @@
 "use client"
 
 import * as React from "react"
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent as DialogContentPrimitive,
+  DialogDescription as DialogDescriptionPrimitive,
+  DialogTitle as DialogTitlePrimitive,
+  DialogTrigger,
+} from "@ui-sdk/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { appViewport } from "@/lib/pwa/app-viewport"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
-}
+type ContentProps = React.ComponentProps<typeof DialogContentPrimitive>
+type FocusRef = React.RefObject<HTMLElement | null>
 
-function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
-}
-
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
-}
-
-function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
-
-function DialogOverlay({
-  className,
-  ...props
-}: DialogPrimitive.Backdrop.Props) {
-  return (
-    <DialogPrimitive.Backdrop
-      data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs low-power:bg-black/30 low-power:backdrop-filter-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className
-      )}
-      {...props}
-    />
-  )
+function resolveDialogFocus<T>(target: T | FocusRef): T | (() => HTMLElement | null) {
+  if (target && typeof target === "object" && "current" in target) {
+    return () => target.current
+  }
+  return target
 }
 
 function DialogContent({
   className,
   children,
   showCloseButton = true,
-  keepMounted = false,
+  initialFocus,
+  finalFocus,
+  ref,
   ...props
-}: DialogPrimitive.Popup.Props & {
+}: Omit<ContentProps, "className" | "children" | "initialFocus" | "finalFocus"> & {
+  className?: string
+  children?: React.ReactNode
   showCloseButton?: boolean
-  keepMounted?: boolean
+  initialFocus?: ContentProps["initialFocus"] | FocusRef
+  finalFocus?: ContentProps["finalFocus"] | FocusRef
 }) {
+  const [element, setElement] = React.useState<HTMLElement | null>(null)
+  const contentRef = React.useCallback((node: HTMLDivElement | null) => {
+    setElement(node)
+    if (typeof ref === "function") ref(node)
+    else if (ref) ref.current = node
+  }, [ref])
+  React.useLayoutEffect(() => {
+    if (!element) return
+    const viewport = window.visualViewport
+    let frame = 0
+    const update = () => {
+      if (viewport && Math.abs(viewport.scale - 1) > 0.01) return
+      const { height, offsetTop } = appViewport()
+      element.style.setProperty("--dialog-viewport-height", `${height}px`)
+      element.style.setProperty("--dialog-center", `${offsetTop + height / 2}px`)
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(update)
+    }
+    update()
+    viewport?.addEventListener("resize", schedule)
+    viewport?.addEventListener("scroll", schedule)
+    window.addEventListener("resize", schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      viewport?.removeEventListener("resize", schedule)
+      viewport?.removeEventListener("scroll", schedule)
+      window.removeEventListener("resize", schedule)
+    }
+  }, [element])
   return (
-    <DialogPortal keepMounted={keepMounted}>
-      <DialogOverlay />
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
+    <>
+      <DialogBackdrop className="fixed inset-0 bg-black/10 transition-opacity duration-100 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs low-power:bg-black/30 low-power:backdrop-filter-none" />
+      <DialogContentPrimitive
+        ref={contentRef}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 overflow-y-auto overscroll-contain -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed inset-auto top-(--dialog-center,50%) left-1/2 m-0 grid min-h-0 max-h-[calc(var(--dialog-viewport-height,100dvh)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 sm:max-w-sm",
           className
         )}
+        initialFocus={resolveDialogFocus(initialFocus)}
+        finalFocus={resolveDialogFocus(finalFocus)}
         {...props}
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
+          <DialogClose
+            aria-label="Close"
             render={
               <Button
                 variant="ghost"
@@ -72,13 +97,11 @@ function DialogContent({
               />
             }
           >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
+            <XIcon aria-hidden="true" />
+          </DialogClose>
         )}
-      </DialogPrimitive.Popup>
-    </DialogPortal>
+      </DialogContentPrimitive>
+    </>
   )
 }
 
@@ -111,18 +134,17 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
+        <DialogClose render={<Button variant="outline" />}>
           Close
-        </DialogPrimitive.Close>
+        </DialogClose>
       )}
     </div>
   )
 }
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogTitlePrimitive>) {
   return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
+    <DialogTitlePrimitive
       className={cn(
         "text-base leading-none font-semibold",
         className
@@ -135,10 +157,9 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 function DialogDescription({
   className,
   ...props
-}: DialogPrimitive.Description.Props) {
+}: React.ComponentProps<typeof DialogDescriptionPrimitive>) {
   return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
+    <DialogDescriptionPrimitive
       className={cn(
         "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
@@ -155,8 +176,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
+  resolveDialogFocus,
 }

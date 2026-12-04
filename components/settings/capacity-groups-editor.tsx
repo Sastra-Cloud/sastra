@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PROJECT_KINDS, PROJECT_KIND_LABELS, type ProjectKind } from "@/lib/projects/kinds";
@@ -131,11 +132,14 @@ export function CapacityGroupsEditor({ defaultGroups }: { defaultGroups: Capacit
                 {PROJECT_KINDS.map((kind) => {
                   const active = group.kinds.includes(kind);
                   return (
-                    <button
+                    <Toggle
                       key={kind}
-                      type="button"
-                      onClick={() => assignKind(index, kind)}
-                      aria-pressed={active}
+                      variant={null}
+                      pressed={active}
+                      onPressedChange={(pressed, details) => {
+                        if (!pressed) details.cancel();
+                        assignKind(index, kind);
+                      }}
                       className={
                         "rounded-full border px-3 py-1 text-sm transition-colors " +
                         (active
@@ -144,7 +148,7 @@ export function CapacityGroupsEditor({ defaultGroups }: { defaultGroups: Capacit
                       }
                     >
                       {PROJECT_KIND_LABELS[kind]}
-                    </button>
+                    </Toggle>
                   );
                 })}
               </div>

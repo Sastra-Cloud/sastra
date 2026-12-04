@@ -61,9 +61,9 @@ export async function requireCapability(capability: Capability) {
 export async function requireDonationAdmin(returnTo?: string) {
   const session = await requireCapability("donations.manage");
   if (!(await isAdminAssured(session.user.id))) {
-    // Only the Budget receipt-review route can override the normal destination.
+    // Return to the protected Budget or book series review after verification.
     // Reject external URLs, escaped separators, and arbitrary query parameters.
-    const next = returnTo && /^\/projects\/[a-z0-9][a-z0-9-]*\/budget(?:\?run=(?:main|[a-f0-9-]+))?(?:#[a-z0-9-]+)?$/.test(returnTo)
+    const next = returnTo && /^(?:\/projects\/[a-z0-9][a-z0-9-]*\/budget(?:\?run=(?:main|[a-f0-9-]+))?(?:#[a-z0-9-]+)?|\/book-series\/[a-f0-9-]{36}|\/donations\?series=[a-f0-9-]{36}(?:&assignment=[a-f0-9-]{36})?)$/.test(returnTo)
       ? returnTo : "/donations";
     redirect(`/security-check?next=${encodeURIComponent(next)}`);
   }

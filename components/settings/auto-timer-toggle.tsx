@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { setAutoStartTimer } from "@/lib/tasks/time-actions";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 export function AutoTimerToggle({ defaultEnabled }: { defaultEnabled: boolean }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(defaultEnabled);
@@ -26,13 +28,11 @@ export function AutoTimerToggle({ defaultEnabled }: { defaultEnabled: boolean })
   };
 
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        className="size-4"
+    <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+      <Checkbox
         checked={enabled}
         disabled={pending}
-        onChange={toggle}
+        onCheckedChange={toggle}
       />
       Auto-start a timer when I move a task to &ldquo;In progress&rdquo;
     </label>

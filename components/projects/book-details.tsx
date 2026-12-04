@@ -7,6 +7,7 @@ import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
@@ -98,18 +99,31 @@ export function BookDetails({
   }
 
   return (
-    <section id="book-details" aria-labelledby="book-details-heading" className="@container/book-details scroll-mt-32 rounded-xl border bg-card p-4 sm:p-5">
+    <Collapsible
+      render={<section />}
+      open={editing && canEdit}
+      onOpenChange={(open, details) => {
+        if (!open || !canEdit || changes.pending) {
+          details.cancel();
+          return;
+        }
+        setDraft(draftFrom(saved));
+        setError(null);
+        setEditing(true);
+      }}
+      id="book-details"
+      aria-labelledby="book-details-heading"
+      className="@container/book-details scroll-mt-32 rounded-xl border bg-card p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="book-details-heading" className="text-base font-semibold">Book details</h2>
           <p className="mt-1 text-sm text-muted-foreground">Source pages and finished book size, shared with Budget and Print.</p>
         </div>
-        {canEdit ? <Button variant="outline" className="h-11 sm:h-10" aria-expanded={editing} aria-controls="book-details-form" disabled={changes.pending || editing} onClick={() => {
-          setDraft(draftFrom(saved)); setError(null); setEditing(true);
-        }}>
+        {canEdit ? <CollapsibleTrigger render={<Button variant="outline" className="h-11 sm:h-10" />} disabled={changes.pending || editing}>
           {changes.pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Pencil aria-hidden className="size-4" />}
           {changes.pending ? "Saving book details…" : "Edit book details"}
-        </Button> : null}
+        </CollapsibleTrigger> : null}
       </div>
 
       <dl className="mt-4 grid gap-4 @[36rem]/book-details:grid-cols-3" aria-live="polite">
@@ -127,7 +141,8 @@ export function BookDetails({
         </div>
       </dl>
 
-      {editing && canEdit ? <form id="book-details-form" onSubmit={save} className="mt-5 space-y-4 border-t pt-5">
+      {canEdit ? <CollapsiblePanel>
+        <form id="book-details-form" onSubmit={save} className="mt-5 space-y-4 border-t pt-5">
         <fieldset disabled={changes.pending} className="grid max-w-3xl gap-4 @[36rem]/book-details:grid-cols-2">
           <legend className="sr-only">Edit book details</legend>
           <div className="space-y-2">
@@ -173,9 +188,10 @@ export function BookDetails({
           <Button type="submit" className="h-11 sm:h-10" disabled={changes.pending}>Save book details</Button>
           <Button type="button" variant="ghost" className="h-11 sm:h-10" disabled={changes.pending} onClick={() => { setEditing(false); setError(null); }}>Cancel</Button>
         </div>
-      </form> : null}
+        </form>
+      </CollapsiblePanel> : null}
 
       <p className="mt-4 text-xs text-muted-foreground">For paper, binding, and print runs, <Link href={`/projects/${projectSlug}/print`} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">open Print</Link>.</p>
-    </section>
+    </Collapsible>
   );
 }

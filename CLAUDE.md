@@ -135,3 +135,31 @@ forward navigation to a different pathname starts at the top, while browser
 Back/Forward restoration and hash targets are preserved. Do not add local
 scroll-reset effects or `scroll={false}` without a documented reason.
 
+# UI components (UI SDK)
+
+All UI work uses `@ui-sdk/react` and `@ui-sdk/core` through the Sastra wrappers
+in `components/ui/*`. Follow the `ui-sdk` skill and the full UI SDK rules in
+`AGENTS.md`. Read the installed component docs before adding behavior; add a
+shared wrapper when missing. Do not introduce another headless UI library or
+hand-roll behavior the SDK provides. File pickers, drop/paste zones, menus,
+dialogs, and editor controls follow this rule. Keep upload transport and
+permission checks in the feature, with truthful progress and recoverable errors.
+Hover or focus must never move an action's click target.
+
+Before changing UI, read `DESIGN.md` and use the installed `ui-sdk` skill plus
+the relevant design skill, such as `impeccable` for layout, clarity,
+accessibility, and polish. Apply the React best-practices skill when changing
+React components. Use the shared `Button`, `Input`, `Select`, and
+`Field`/`FieldLabel` wrappers for new or reworked forms, with visible labels and
+aligned control heights. Verify selected values submit correctly and form
+reset restores the defaults.
+
+Use semantic color tokens for text and icons. Check normal, hover, focus, and
+pending states in light and dark themes; small text needs at least 4.5:1
+contrast. Correct shared token problems at their source. Review screenshots
+only after the intended content, current stylesheet, and theme have settled.
+
+Desktop Window Controls Overlay uses the browser's `titlebar-area-*` safe
+geometry with a standalone fallback. Reserve the title bar in sticky/fixed
+surfaces and dialogs; exclude interactive controls from drag regions. Verify
+normal browser and overlay layouts in both themes.

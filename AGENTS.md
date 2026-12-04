@@ -171,6 +171,76 @@ directly to `main`. Keep the primary checkout and any work still in progress.
    Report what was removed and anything intentionally retained, especially dirty
    worktrees, unique commits, stashes, or unrelated files that remain local.
 
+# UI components (UI SDK)
+
+Interactive behavior (keyboard, focus, dismissal, popups, selection, ARIA)
+comes from UI SDK: `@ui-sdk/react` and `@ui-sdk/core`, pinned to an exact beta
+version. Before UI work, follow the `ui-sdk` skill (`.agents/skills/ui-sdk`)
+and read `node_modules/@ui-sdk/react/docs/llms.txt`, then only the component
+pages you need (`docs/components/<name>.md`). To build a component UI SDK does
+not ship, search `docs/core.md` by heading and read `docs/rendering.md`. Do not
+read `dist/*.js`.
+
+- **Use the relevant skills.** For UI work, read `DESIGN.md` and apply the
+  installed `ui-sdk` skill together with the relevant design skill, such as
+  `impeccable` for layout, clarity, accessibility, and polish. Apply the React
+  best-practices skill when changing React components. Skills complement the
+  shared component system; they do not replace it with another UI library.
+- **Forms use SDK controls.** Use the shared `Button`, `Input`, `Select`, and
+  `Field`/`FieldLabel` wrappers for new or reworked forms. Do not substitute a
+  bare native select when the SDK Select fits. Keep labels visible, align
+  control heights, and verify submitted values and form reset behavior.
+- **All new UI follows this library.** This includes wiki tools, upload pickers,
+  drag/drop and paste zones, dialogs, menus, and desktop app chrome. Use the
+  File Input parts for file selection and drops; keep upload transport,
+  progress, retry, and authorization in the feature. Preserve focus and input
+  during asynchronous work. Hover and focus must never move a click target.
+- **Desktop title bar.** Window Controls Overlay is progressive enhancement.
+  Keep the standalone fallback, use the browser's `titlebar-area-*` geometry,
+  and reserve its height in sticky/fixed surfaces and dialogs. Drag regions
+  exclude interactive controls. Verify both overlay and normal browser layouts.
+- **Wrappers own the look.** `components/ui/*` wraps UI SDK parts with Sastra's
+  Tailwind classes and variants. Feature code imports `@/components/ui/*`, not
+  `@ui-sdk/react/*`. When a screen needs a component that has no wrapper yet,
+  add the wrapper first, then use it. `@ui-sdk/core/web.css` is not imported;
+  `DESIGN.md` defines the look.
+- **Check actual contrast.** Use semantic foreground/background token pairs
+  for text and icons. Verify normal, hover, focus, and pending states in both
+  themes; small text needs at least 4.5:1 contrast. Fix shared token problems
+  at their source rather than adding per-button color overrides. Wait for the
+  intended content and theme to settle before reviewing screenshots; a loading
+  screen, stale stylesheet, or transition frame does not verify the change.
+- **Do not hand-roll what UI SDK ships.** Check the component table in the
+  skill's `references/build-interface.md` before writing a `role=` attribute, a
+  key handler for arrow navigation, an outside-click listener, or a focus trap.
+  Do not add `@base-ui/react`, Radix, Headless UI, cmdk, or vaul.
+- **One shape.** A root and its parts. Change a part's element with `render`
+  (the element or component must forward props and ref). Start with
+  `defaultValue`/`defaultOpen`/`defaultChecked`; control with `value` and
+  `onValueChange(value, details)` only when the app needs the value.
+  `details.reason`, `details.source`, and `details.cancel()` replace DOM
+  listeners for "why did this change".
+- **Popups render in place in the browser's top layer.** There is no Portal or
+  Positioner part and no `z-index` to manage. Placement props (`side`, `align`,
+  `sideOffset`) go on the content part. Because content stays in the tree, keep
+  a dialog that contains a `<form>` outside any surrounding `<form>` (or pass
+  `container`), and keep popups out of clickable cards and links.
+- **Style from state.** Use `data-slot` plus state attributes such as
+  `data-open`, `data-checked`, `data-highlighted`, `data-disabled`, and the CSS
+  variables each component page lists (`--anchor-width`, `--available-height`,
+  `--transform-origin`). Enter and exit motion uses `data-starting-style` and
+  `data-ending-style` with the durations in `DESIGN.md`. `@layer ui-sdk;` stays
+  the first line of `app/globals.css`.
+- **Name every control.** Use the label part (`FieldLabel`, `DialogTitle`,
+  `SelectLabel`) or `aria-label` on icon-only controls. Screen readers and the
+  agent bridge both find controls by name. Mark destructive, paying, or sending
+  controls with `data-agent-confirm="<what it does>"`, consistent with the
+  review-first rules above.
+- **Tests.** Component tests that render UI SDK parts import
+  `@/test/ui-sdk-dom` first; it fills the DOM gaps (popover, animations,
+  observers) that happy-dom leaves. Test the wiring you added, not UI SDK's own
+  behavior.
+
 # Browser automation
 
 Use browser automation only when a change has meaningful visual or interaction

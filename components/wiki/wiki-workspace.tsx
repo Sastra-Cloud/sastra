@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,12 +11,14 @@ import {
   FilePlus2,
   Menu,
   MoreHorizontal,
+  Pencil,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +30,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
@@ -265,19 +274,14 @@ function WikiNavigation({
                 {canEdit ? (
                   <div className="flex shrink-0 items-center">
                     <CreatePageDialog subject={subject} />
-                    <div className="hidden items-center group-hover/subject:flex group-focus-within/subject:flex pointer-coarse:flex">
-                      <MoveButtons
-                        label={subject.title}
-                        first={subjectIndex === 0}
-                        last={subjectIndex === tree.length - 1}
-                        disabled={pending}
-                        onMove={(direction) => moveSubject(subjectIndex, direction)}
-                      />
-                      <EditSubjectDialog
-                        subject={subject}
-                        onSaved={() => router.refresh()}
-                      />
-                    </div>
+                    <SubjectActionsMenu
+                      subject={subject}
+                      first={subjectIndex === 0}
+                      last={subjectIndex === tree.length - 1}
+                      disabled={pending}
+                      onMove={(direction) => moveSubject(subjectIndex, direction)}
+                      onSaved={() => router.refresh()}
+                    />
                   </div>
                 ) : null}
               </div>
@@ -294,7 +298,7 @@ function WikiNavigation({
                   const active =
                     pathname === viewHref || pathname === `${viewHref}/edit`;
                   return (
-                    <div key={page.id} className="group/page flex min-w-0 items-center gap-1">
+                    <div key={page.id} data-hover-actions className="flex min-w-0 items-center gap-1">
                       <Link
                         href={href}
                         onClick={onNavigate}
@@ -314,7 +318,7 @@ function WikiNavigation({
                         ) : null}
                       </Link>
                       {canEdit && subject.pages.length > 1 ? (
-                        <span className="shrink-0 opacity-0 transition-opacity group-hover/page:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                        <span data-hover-action className="shrink-0 transition-opacity">
                           <MoveButtons
                             label={page.title}
                             first={pageIndex === 0}
@@ -413,7 +417,15 @@ export function CreateSubjectDialog({
   );
 }
 
-function EditSubjectDialog({ subject, onSaved }: { subject: WikiTreeSubject; onSaved: () => void }) {
+function SubjectActionsMenu({ subject, first, last, disabled, onMove, onSaved }: {
+  subject: WikiTreeSubject;
+  first: boolean;
+  last: boolean;
+  disabled: boolean;
+  onMove: (direction: -1 | 1) => void;
+  onSaved: () => void;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(subject.title);
   const [description, setDescription] = useState(subject.description ?? "");
@@ -434,8 +446,28 @@ function EditSubjectDialog({ subject, onSaved }: { subject: WikiTreeSubject; onS
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon-xs" className="pointer-coarse:size-11" aria-label={`Edit ${subject.title}`} />}><MoreHorizontal /></DialogTrigger>
-      <DialogContent>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button ref={triggerRef} variant="ghost" size="icon-sm" aria-label={`Actions for ${subject.title}`} title={`Actions for ${subject.title}`} />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem onClick={() => {
+            setTitle(subject.title);
+            setDescription(subject.description ?? "");
+            setOpen(true);
+          }}>
+            <Pencil /> Edit subject
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={disabled || first} onClick={() => onMove(-1)}>
+            <ArrowUp /> Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={disabled || last} onClick={() => onMove(1)}>
+            <ArrowDown /> Move down
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DialogContent finalFocus={triggerRef}>
         <DialogHeader><DialogTitle>Edit wiki subject</DialogTitle><DialogDescription>The URL stays stable when the subject name changes.</DialogDescription></DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-2"><Label htmlFor={`subject-title-${subject.id}`}>Subject name</Label><Input id={`subject-title-${subject.id}`} value={title} onChange={(event) => setTitle(event.target.value)} /></div>
@@ -476,7 +508,7 @@ export function CreatePageDialog({ subject }: { subject: WikiTreeSubject }) {
         <div className="grid gap-4">
           <div className="grid gap-2"><Label htmlFor={`page-title-${subject.id}`}>Page title</Label><Input id={`page-title-${subject.id}`} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></div>
           <label className="flex min-h-11 items-start gap-3 rounded-lg border p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4" checked={template} onChange={(event) => setTemplate(event.target.checked)} />
+            <Checkbox className="mt-0.5" checked={template} onCheckedChange={setTemplate} />
             <span><span className="block font-medium">Start with tutorial structure</span><span className="text-muted-foreground">Includes purpose, prerequisites, steps, verification, and troubleshooting.</span></span>
           </label>
         </div>

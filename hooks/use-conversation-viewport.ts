@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useState } from "react";
 import { conversationViewport } from "@/lib/chat/conversation";
+import { appViewport } from "@/lib/pwa/app-viewport";
 
 /** CSS owns layout; the visual viewport supplies the space above mobile keyboards. */
 export function useConversationViewport<T extends HTMLElement>(
@@ -20,7 +21,7 @@ export function useConversationViewport<T extends HTMLElement>(
       // Keep pinch zoom native instead of resizing the interface around it.
       if (viewport && Math.abs(viewport.scale - 1) > 0.01) return;
       const bounds = conversationViewport(
-        { height: viewport?.height ?? window.innerHeight, offsetTop: viewport?.offsetTop ?? 0 },
+        appViewport(),
         // Document position stays stable when navigation restores/resets scroll.
         // A viewport-relative top would add the old page's scroll to the height.
         element.getBoundingClientRect().top + window.scrollY,

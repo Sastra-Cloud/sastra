@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { db } from "@/lib/db";
+import { listProjectSeriesTransfers } from "@/lib/book-series/queries";
 import {
   budgetItems,
   fundingReceipts,
@@ -40,7 +41,7 @@ export type BudgetReconciliation = {
 export async function getBudgetReconciliation(
   projectId: string
 ): Promise<BudgetReconciliation> {
-  const [items, paidPrint, paidRoyalties, paidLicenseFees, receipts] =
+  const [items, paidPrint, paidRoyalties, paidLicenseFees, receipts, seriesTransfers] =
     await Promise.all([
       db
         .select({
@@ -97,6 +98,7 @@ export async function getBudgetReconciliation(
         })
         .from(fundingReceipts)
         .where(eq(fundingReceipts.projectId, projectId)),
+      listProjectSeriesTransfers(projectId),
     ]);
 
   const rows = reconcileLines({
@@ -120,10 +122,10 @@ export async function getBudgetReconciliation(
     ...paidLicenseFees.map((p) => ({ amount: p.amount, date: p.paidAt })),
   ];
   const cashflow = computeCashflow({
-    inflows: receipts.map((r) => ({
+    inflows: [...receipts.map((r) => ({
       amount: r.actualNetAmount ?? r.expectedNetAmount ?? r.amount,
       date: r.receivedDate,
-    })),
+    })), ...seriesTransfers.map(transfer => ({ amount: transfer.net, date: transfer.bookedOn }))],
     outflows: outflowEvents,
   });
   const totals = {

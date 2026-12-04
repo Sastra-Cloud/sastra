@@ -7,35 +7,15 @@ import { z } from "zod";
 import { requireProjectCapability } from "@/lib/auth/project-access";
 import { db } from "@/lib/db";
 import { projects } from "@/lib/db/schema";
+import { beginGoogleDriveFolderPicker } from "./google-drive-picker";
 
-const folderSchema = z.object({
-  folderId: z.string().min(1).max(200),
-  name: z.string().min(1).max(500),
-  url: z.string().url().max(2000),
-});
-
-/**
- * Link a project's main Google Drive folder (picked via the Drive Picker, so
- * the picker also grants the app write access used by task uploads). Manager+.
- */
-export async function setProjectDriveFolder(
-  projectId: string,
-  folder: z.infer<typeof folderSchema>
-) {
-  await requireProjectCapability(projectId);
-  const f = folderSchema.parse(folder);
-  const [row] = await db
-    .update(projects)
-    .set({
-      driveFolderId: f.folderId,
-      driveFolderName: f.name,
-      driveFolderUrl: f.url,
-      updatedAt: new Date(),
-    })
-    .where(eq(projects.id, projectId))
-    .returning({ slug: projects.slug });
-  revalidatePath("/projects");
-  if (row) revalidatePath(`/projects/${row.slug}`);
+/** Start Google Drive folder selection for a project the current user manages. */
+export async function startProjectDriveFolderPicker(projectId: string) {
+  const id = z.uuid().parse(projectId);
+  const { session } = await requireProjectCapability(id);
+  const [project] = await db.select({ slug: projects.slug }).from(projects).where(eq(projects.id, id)).limit(1);
+  if (!project) throw new Error("This project no longer exists.");
+  return beginGoogleDriveFolderPicker(id, project.slug, session.id);
 }
 
 /** Remove a project's linked Drive folder. Manager+. */

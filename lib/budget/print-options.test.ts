@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, reviewPartnerPrintOptions, type PartnerPrintOption } from "./print-options";
+import { addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, printOptionCostCents, reviewPartnerPrintOptions, type PartnerPrintOption } from "./print-options";
 import { expectedNetCents, grossTargetCents, partnerQuoteTotalCents, suggestPartnerRates } from "./compute";
 import { applyPartnerRates } from "./partner-line-state";
 
@@ -48,6 +48,27 @@ it("only imports matching reviewed source amounts, while retaining an existing s
   expect(() => reviewPartnerPrintOptions([option, option], [], [candidate], "USD")).toThrow("once");
   const edited = { ...option, label: "Paperback printing", partnerAmountCents: 190000 };
   expect(reviewPartnerPrintOptions([edited], [option], [], "USD")).toEqual([edited]);
+});
+
+it("charges each quantity's shipping once and preserves shared shipping for saved printing-only quotes", () => {
+  const shipping = { ...items[2], id: "shipping", category: "shipping_handling", label: "Shipping", unitPrice: "70", amount: "70" };
+  const workingBudget = [...items, shipping];
+  const sources = [
+    { ...candidate, shippingCostCents: 7000 },
+    { ...candidate, sourceQuoteId: "00000000-0000-4000-8000-000000000002", quantity: 2000, printingCostCents: 216000, shippingCostCents: 12000 },
+    { ...candidate, sourceQuoteId: "00000000-0000-4000-8000-000000000003", quantity: 3000, printingCostCents: 267000, shippingCostCents: 0 },
+  ];
+  const options = addPartnerPrintOptions([], sources, "USD", 40000, 40000, 1300);
+  expect(partnerBaseItems(workingBudget, [option])).toContain(shipping);
+  expect(partnerBaseItems(workingBudget, options)).not.toContain(shipping);
+  const funded = fundPartnerPrintOptionsForRates(workingBudget, options, {}, 1300);
+  for (const row of funded) {
+    expect(40000 + row.partnerAmountCents).toBe(grossTargetCents(40000 + printOptionCostCents(row), 1300));
+  }
+  expect(funded.map(printOptionCostCents)).toEqual([163000, 228000, 267000]);
+  expect(reviewPartnerPrintOptions(funded, [], sources, "USD")).toEqual(funded);
+  expect(() => reviewPartnerPrintOptions([{ ...funded[0], shippingCostCents: 1 }], [], sources, "USD")).toThrow("changed");
+  expect(() => reviewPartnerPrintOptions([option, funded[1]], [option], sources, "USD")).toThrow("Review shipping for each quantity");
 });
 
 // One "Apply fee coverage" changes shared rates and printing prices together.

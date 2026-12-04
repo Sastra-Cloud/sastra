@@ -57,6 +57,7 @@ import {
   type PrintFundingFilter,
 } from "@/lib/projects/print-funding";
 import { bookFormatBadgeInfo } from "@/lib/projects/book-format";
+import { cn } from "@/lib/utils";
 
 const ALL = "all";
 
@@ -237,7 +238,7 @@ function StatusSelect({
 }: FilterSelectProps & { statuses: string[] }) {
   return (
     <Select value={value} onValueChange={(next) => onValueChange(next ?? ALL)}>
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} aria-label={id ? undefined : "Status"} className={className}>
         <SelectValue>
           {(next: string | null) =>
             next === ALL
@@ -270,7 +271,7 @@ function ProjectKindSelect({
 }: FilterSelectProps & { kinds: ProjectKind[] }) {
   return (
     <Select value={value} onValueChange={(next) => onValueChange(next ?? ALL)}>
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} aria-label={id ? undefined : "Project type"} className={className}>
         <SelectValue>
           {(next: string | null) =>
             next === ALL
@@ -302,7 +303,7 @@ function NeedSelect({
 }: FilterSelectProps) {
   return (
     <Select value={value} onValueChange={(next) => onValueChange(next ?? ALL)}>
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} aria-label={id ? undefined : "Needs attention"} className={className}>
         <Filter className="size-4 text-muted-foreground" />
         <SelectValue>
           {(next: string | null) => NEED_LABELS[next ?? ALL] ?? "All projects"}
@@ -336,7 +337,7 @@ function PrintFundingSelect({
         onValueChange(isPrintFundingFilter(next) ? next : "all")
       }
     >
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} aria-label={id ? undefined : "Print funding"} className={className}>
         <SelectValue>
           {(next: string | null) =>
             PRINT_FUNDING_FILTER_LABELS[
@@ -762,17 +763,19 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
               {currentProjects.length} current · {archivedProjects.length} archived
               {filtered.length !== projects.length ? ` · ${filtered.length} matching` : ""}
             </span>
-            {hasFilters ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="hidden h-8 sm:inline-flex @[76rem]/projects:hidden"
-                onClick={clearFilters}
-              >
-                Clear all
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "hidden h-8 sm:inline-flex @[76rem]/projects:hidden",
+                !hasFilters && "invisible"
+              )}
+              disabled={!hasFilters}
+              onClick={clearFilters}
+            >
+              Clear all
+            </Button>
           </div>
         </CardContent>
       </Card>

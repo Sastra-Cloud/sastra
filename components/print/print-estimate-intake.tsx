@@ -10,10 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-/** Remains mounted when closed so pasted notes survive toggling either form. */
-export function PrintEstimateIntake({ id, open, projectId, contacts, onSaved }: {
-  id: string;
-  open: boolean;
+export function PrintEstimateIntake({ projectId, contacts, onSaved }: {
   projectId: string;
   contacts: { id: string; name: string }[];
   onSaved: () => void;
@@ -28,7 +25,7 @@ export function PrintEstimateIntake({ id, open, projectId, contacts, onSaved }: 
   const [pending, start] = useTransition();
   const newRequest = () => setRequestId(crypto.randomUUID());
 
-  return <section id={id} hidden={!open} aria-label="Add printing quote with AI" className="rounded-lg border p-4">
+  return <section aria-label="Add printing quote with AI" className="rounded-lg border p-4">
     <form className="space-y-3" onSubmit={event => {
       event.preventDefault();
       if (pending || !text.trim()) return;

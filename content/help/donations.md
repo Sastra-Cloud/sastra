@@ -2,9 +2,9 @@
 title: "Donation imports & project funding"
 category: "Publishing"
 roles: [admin]
-keywords: [donations, proposal match, promised donation, partner answer, link to proposal, expected payment, bulk review, confirm duplicates, mark duplicates, mark all as duplicates, undo duplicate, select donations, keep many unallocated, donation csv, import donations, monthly donations, csv format, new csv format, set up csv format, csv columns, column mapping, saved csv formats, forget format, fund manager export, donation detail, suggest with ai, donor, received funding, project funding, unallocated donation, full amount, use remaining, split donation, multiple projects, duplicate donation, import history, donation match, mou payment, apply donation to mou, link payment, amount difference, overpayment, different amount, reconcile donation, invoice match, budget match, security check, passkey, email code, retention, sensitive columns, source purge, sent invoice, sponsorship invoice, posted, saved project links, edit allocations]
+keywords: [link received funding, match recorded donation, donations, search donations, search by amount, dollar amount, proposal match, promised donation, partner answer, link to proposal, expected payment, bulk review, confirm duplicates, mark duplicates, mark all as duplicates, undo duplicate, select donations, keep many unallocated, donation csv, import donations, monthly donations, csv format, new csv format, set up csv format, csv columns, column mapping, saved csv formats, forget format, fund manager export, donation detail, suggest with ai, donor, received funding, project funding, unallocated donation, full amount, use remaining, split donation, multiple projects, duplicate donation, import history, donation match, mou payment, apply donation to mou, link payment, amount difference, overpayment, different amount, reconcile donation, invoice match, budget match, security check, passkey, email code, retention, sensitive columns, source purge, sent invoice, sponsorship invoice, posted, saved project links, edit allocations]
 order: 62
-summary: "Admins import donation CSV files from any giving platform, save new CSV formats, match donations to sent invoices, sponsorships, and project payments, then review saved funding links."
+summary: "Admins import donation CSV files, search by donor or amount, match donations to invoices and project payments, and review saved funding links."
 ---
 
 The **Donations** page is an admin-only workspace for money received through an
@@ -16,6 +16,15 @@ Donation records and their source files are visible only to admins. Before
 opening the page, Sastra asks an admin to verify with a passkey or a six-digit
 email code. That browser then remains trusted for 60 days unless the admin
 revokes it under **Settings → Security**.
+
+## Search donations
+
+Open **Management → Donations** to search across donation statuses in **All**.
+Select **Needs review**, **Unallocated**, or **Posted** to narrow the list.
+Search by donor, campaign, note, project, series, or exact donation amount.
+For example, `1818`, `1,818`, and `$1,818.00` all find a donation of $1,818.00.
+Include cents when needed, such as `1,818.50`. Use a minus sign for refunds,
+such as `-25.00`. Search stays within the current tab.
 
 ## Import a monthly CSV
 
@@ -69,6 +78,9 @@ duplicates are the same gift in two files. Sastra makes confirming them fast:
 - **One at a time:** select a row. Sastra shows the new row next to the donation
   it matches, with each file name and row number. Select **Confirm duplicate**.
   Sastra opens the next row for you.
+
+Select **Show all** any time to return to the full review queue. After you
+resolve the last possible duplicate, Sastra returns to the queue automatically.
 
 Sastra asks before marking several rows. A confirmed duplicate does not count as
 money received. Select **Undo** in the message that appears right after to send
@@ -239,6 +251,15 @@ To clear many donations at once, tick them under **Needs review** and select
 **Keep unallocated** in the bar above the list. Only rows with no project links
 change. Sastra asks before saving.
 
+## Post to a book series
+
+Search the destination field for a project or series. If the donation note
+names a series, select **Use series fund** to review the match. Check the amount
+after deductions, then select **Confirm allocation**. Use **Add destination**
+to split a donation between projects or series.
+[Book series fundraising](/help/book-series) explains how to assign funds and
+review refunds.
+
 ## What appears on a project
 
 Confirmed project shares appear under **Donations and funding received** on the
@@ -251,6 +272,13 @@ received when their full balance is paid.
 
 For a posted allocation linked only to the project, an admin can choose
 **Link to expected payment** beneath its receipt in **Budget → Cash flow**.
+You can also open **Budget → Payments** and choose **Link received funding** on
+the expected payment. Sastra highlights donations with the same amount and shows
+their source, received date, and amount available after the fee. Review which
+installment the donation completes, then choose **Link and mark received**.
+When several donations have the same amount, choose the correct donation first.
+**Mark received** opens this link review when existing donations are available.
+Choose **Record a separate payment** only for additional money not recorded yet.
 Choose the unpaid scheduled payment and check the expected amount, received
 amount, and difference. Payments must use the same project, print run, and
 currency. Shared MoUs and existing invoice matches stay in **Donations** for review.

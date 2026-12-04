@@ -23,6 +23,7 @@ const ALLOWED_NODES = new Set([
   "callout",
   "wikiImage",
   "wikiVideo",
+  "wikiFile",
   "externalEmbed",
 ]);
 
@@ -129,7 +130,7 @@ function validateAttrs(node: WikiContentNode): string | null {
       return "That callout style is not supported.";
     }
   }
-  if (node.type === "wikiImage" || node.type === "wikiVideo") {
+  if (node.type === "wikiImage" || node.type === "wikiVideo" || node.type === "wikiFile") {
     if (!UUID.safeParse(attrs.mediaId).success) {
       return "Media blocks must reference a valid wiki upload.";
     }
@@ -140,6 +141,9 @@ function validateAttrs(node: WikiContentNode): string | null {
       if (typeof attrs.alt !== "string" || attrs.alt.length > 500) {
         return "Images need alt text or an empty alt value when decorative.";
       }
+    }
+    if (node.type === "wikiFile" && (typeof attrs.name !== "string" || !attrs.name.trim() || attrs.name.length > 300)) {
+      return "File attachments need a name of 300 characters or fewer.";
     }
   }
   if (node.type === "externalEmbed") {
@@ -236,9 +240,10 @@ export function validateWikiDocument(input: unknown):
       error = attrError;
       return;
     }
-    if (node.type === "wikiImage" || node.type === "wikiVideo") {
+    if (node.type === "wikiImage" || node.type === "wikiVideo" || node.type === "wikiFile") {
       mediaIds.add(String(node.attrs?.mediaId));
     }
+    if (node.type === "wikiFile") text.push(String(node.attrs?.name ?? ""));
     if (node.type === "externalEmbed") {
       text.push(String(node.attrs?.url ?? ""));
     }

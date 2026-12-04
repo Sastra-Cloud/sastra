@@ -2,9 +2,9 @@
 title: "Projects & stages"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path]
+keywords: [project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, reopen project, undo completion, mark incomplete, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path]
 order: 20
-summary: "Manage project people and optional work roles, save a default project team, assign project managers, and edit project details."
+summary: "Manage project people and optional work roles, save a default project team, assign project managers, edit project details, reopen completed projects, and link a Google Drive folder."
 ---
 
 A **project** is one publishing initiative — a book, a collection of articles,
@@ -154,7 +154,9 @@ points in the header:
   the whole form at once, and the one-page form has a **Use guided setup** link to
   switch back. Both create the project the same way. Which one you start with
   follows your **Show helpful guidance** setting in **Settings ▸ Profile**.
-  Optionally start from a plan template.
+  Optionally start from a plan template. Once the project is saved, Sastra
+  confirms creation and opens it. Use **Open project** if the confirmation is
+  still on screen.
 - **Plan with AI** — an AI interview drafts phases, tasks, and chapters for you
   to review before anything is created. See *AI planner & document import*.
 - **Import from document** — upload an MOU, license, or grant PDF and let AI
@@ -258,6 +260,11 @@ Open the archive, search for a title, or choose **Completed** or **Cancelled** i
 the status filter to find one. Archived projects keep their overview, tasks,
 chat, rights, budget, files, activity, and other project details.
 
+If a project was marked complete too early, open **Project settings → Lifecycle
+stage** and choose **Reopen project**. Project managers can use this action to
+set the status to **Active** and return the project to **Current work**. If a
+final invoice task was assigned at completion, you can review it in **Tasks**.
+
 A completed book or article stays completed when another printing is needed.
 Start the new run from its **Print** tab; the reprint has its own tasks, quotes,
 funding, payments, status, and due date. While that reprint is active, the title
@@ -282,6 +289,13 @@ The project brief stays visible. Expand **Timeline**, **Stages and team**,
 when you need those details. Project status and due date stay in the header;
 **Project details** reveals type, format, funding, priority, and reprint metadata
 on every screen size. Rights permission and print funding remain independent.
+
+Under **Project resources → Drive folder**, project managers can choose
+**Link Drive folder** or **Change Drive folder**. Choose the Google account with
+access to the folder, browse in Google Drive, and select the folder. Google
+returns you to the project with the folder linked. The team opens the folder
+using their existing Google Drive sharing permissions. Uploading from tasks
+still requires a Google Drive connection in **Settings → Profile**.
 
 After creating a project, a confirmation links to assigning project roles when
 tasks exist, or setting up tasks when the project is blank. Both the four-step

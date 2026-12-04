@@ -369,12 +369,13 @@ export async function getWikiMediaUsage() {
   const [usage] = await db
     .select({
       imageBytes: sql<number>`coalesce(sum(case when ${wikiMedia.kind} = 'image' and ${wikiMedia.status} = 'ready' then ${wikiMedia.sizeBytes} else 0 end), 0)::bigint`,
+      fileBytes: sql<number>`coalesce(sum(case when ${wikiMedia.kind} = 'file' and ${wikiMedia.status} = 'ready' then ${wikiMedia.sizeBytes} else 0 end), 0)::bigint`,
       videoBytes: sql<number>`coalesce(sum(case when ${wikiMedia.kind} = 'video' and ${wikiMedia.status} = 'ready' and ${wikiMedia.r2Key} is not null then ${wikiMedia.sizeBytes} else 0 end), 0)::bigint`,
       videoSeconds: sql<number>`coalesce(sum(case when ${wikiMedia.kind} = 'video' and ${wikiMedia.status} = 'ready' then ${wikiMedia.durationSeconds} else 0 end), 0)::bigint`,
       videoCount: sql<number>`count(*) filter (where ${wikiMedia.kind} = 'video' and ${wikiMedia.status} = 'ready')::int`,
     })
     .from(wikiMedia);
-  return usage ?? { imageBytes: 0, videoBytes: 0, videoSeconds: 0, videoCount: 0 };
+  return usage ?? { imageBytes: 0, fileBytes: 0, videoBytes: 0, videoSeconds: 0, videoCount: 0 };
 }
 
 export async function getTrashedWikiPages() {

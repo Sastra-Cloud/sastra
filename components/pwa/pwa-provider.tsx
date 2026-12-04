@@ -105,6 +105,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     listeners.add(cb);
     const standalone = window.matchMedia("(display-mode: standalone)");
     standalone.addEventListener("change", cb);
+    const overlay = window.matchMedia("(display-mode: window-controls-overlay)");
+    overlay.addEventListener("change", cb);
 
     if (!syncedThisSession) {
       syncedThisSession = true;
@@ -114,6 +116,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     return () => {
       listeners.delete(cb);
       standalone.removeEventListener("change", cb);
+      overlay.removeEventListener("change", cb);
     };
   }, []);
 

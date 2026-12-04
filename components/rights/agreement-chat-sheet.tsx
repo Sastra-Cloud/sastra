@@ -29,6 +29,8 @@ import {
 } from "@/lib/agreement-chat/actions";
 import { friendlyAgreementIndexError } from "@/lib/agreement-chat/index-status";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Toggle } from "@/components/ui/toggle";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
@@ -72,52 +74,44 @@ function Citation({
   const [expanded, setExpanded] = useState(false);
   const location = [citation.section, pageLabel(citation)].filter(Boolean).join(" · ");
   return (
-    <div className="min-w-0">
-      <Button
-        type="button"
-        size="xs"
-        variant="outline"
-        className="max-w-full rounded-full px-2.5"
-        aria-expanded={expanded}
+    <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0">
+      <CollapsibleTrigger
+        render={<Button size="xs" variant="outline" className="group max-w-full rounded-full px-2.5" />}
         disabled={!citation.sourceAvailable}
         title={citation.sourceAvailable ? "Show cited clause" : "Source removed"}
-        onClick={() => setExpanded((value) => !value)}
       >
         <span className="tabular-nums">{number}</span>
         <span className="truncate">{citation.documentName}</span>
-        <ChevronDown
-          className={cn(
-            "size-3 transition-transform motion-reduce:transition-none",
-            expanded && "rotate-180"
-          )}
-        />
-      </Button>
-      {expanded && citation.passage ? (
-        <div className="mt-2 space-y-2 rounded-lg bg-muted p-3 text-sm">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{citation.documentName}</p>
-              <p className="text-xs text-muted-foreground">
-                {sourceLabel(citation.label)}
-                {location ? ` · ${location}` : ""}
-              </p>
+        <ChevronDown className="size-3 transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+      </CollapsibleTrigger>
+      {citation.passage ? (
+        <CollapsiblePanel>
+          <div className="mt-2 space-y-2 rounded-lg bg-muted p-3 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{citation.documentName}</p>
+                <p className="text-xs text-muted-foreground">
+                  {sourceLabel(citation.label)}
+                  {location ? ` · ${location}` : ""}
+                </p>
+              </div>
+              <Button
+                nativeButton={false}
+                render={<a href={`/api/files/${citation.fileId}/download?inline=1`} target="_blank" rel="noreferrer" />}
+                size="xs"
+                variant="outline"
+              >
+                Open source
+                <ExternalLink className="size-3" />
+              </Button>
             </div>
-            <Button
-              nativeButton={false}
-              render={<a href={`/api/files/${citation.fileId}/download?inline=1`} target="_blank" rel="noreferrer" />}
-              size="xs"
-              variant="outline"
-            >
-              Open source
-              <ExternalLink className="size-3" />
-            </Button>
+            <p className="whitespace-pre-wrap text-pretty leading-relaxed">
+              {citation.passage}
+            </p>
           </div>
-          <p className="whitespace-pre-wrap text-pretty leading-relaxed">
-            {citation.passage}
-          </p>
-        </div>
+        </CollapsiblePanel>
       ) : null}
-    </div>
+    </Collapsible>
   );
 }
 
@@ -380,13 +374,13 @@ export function AgreementChatSheet({
                   const selectable = document.status === "ready" && !!document.id;
                   const selected = selectable && selectedIds.includes(document.id!);
                   return (
-                    <button
+                    <Toggle
                       key={document.key}
-                      type="button"
+                      variant={null}
                       disabled={!selectable || busy}
-                      aria-pressed={selected}
+                      pressed={selected}
                       title={document.error ?? document.name}
-                      onClick={() => document.id && toggleSource(document.id)}
+                      onPressedChange={() => { if (document.id) toggleSource(document.id); }}
                       className={cn(
                         "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-100",
                         selected
@@ -403,7 +397,7 @@ export function AgreementChatSheet({
                       )}
                       <span>{sourceLabel(document.label)}</span>
                       <span className="truncate font-normal">{document.name}</span>
-                    </button>
+                    </Toggle>
                   );
                 })}
               </div>

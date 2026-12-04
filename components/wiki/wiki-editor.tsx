@@ -22,6 +22,9 @@ import {
   Heading2,
   Heading3,
   ImagePlus,
+  Paperclip,
+  Upload,
+  RotateCcw,
   Italic,
   Lightbulb,
   Link2,
@@ -44,6 +47,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FileInput, FileInputDropzone, FileInputTrigger } from "@/components/ui/file-input";
+import { Toggle } from "@/components/ui/toggle";
 import {
   Dialog,
   DialogContent,
@@ -64,7 +69,7 @@ import {
   updateWikiPageDraft,
 } from "@/lib/wiki/actions";
 import { canonicalizeWikiEmbed } from "@/lib/wiki/content";
-import { inspectWikiVideo } from "@/lib/wiki/video-client";
+import { uploadWikiFile, wikiUploadError } from "@/lib/wiki/upload-client";
 import type {
   WikiExternalEmbedAttrs,
   WikiExternalEmbedEditHandler,
@@ -77,33 +82,11 @@ type MediaProgress = {
   mediaId?: string;
   label: string;
   percent: number;
-  status: "uploading" | "processing" | "ready" | "failed";
+  status: "queued" | "uploading" | "processing" | "ready" | "failed";
   captionStatus?: "not_requested" | "generating" | "ready" | "failed" | "not_needed";
   videoReady?: boolean;
   error?: string;
 };
-
-function uploadWithProgress(
-  url: string,
-  file: File,
-  contentType: string,
-  onProgress: (percent: number) => void
-) {
-  return new Promise<void>((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("PUT", url);
-    request.setRequestHeader("Content-Type", contentType);
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () =>
-      request.status >= 200 && request.status < 300
-        ? resolve()
-        : reject(new Error("Upload failed"));
-    request.onerror = () => reject(new Error("Upload failed"));
-    request.send(file);
-  });
-}
 
 export function WikiEditor({
   page,
@@ -131,7 +114,7 @@ export function WikiEditor({
   }>;
   initialMedia: Array<{
     id: string;
-    kind: "image" | "video";
+    kind: "image" | "video" | "file";
     status: "pending" | "processing" | "ready" | "failed";
     captionStatus: "not_requested" | "generating" | "ready" | "failed" | "not_needed";
     originalName: string | null;
@@ -144,6 +127,10 @@ export function WikiEditor({
   const [version, setVersion] = useState(page.version);
   const versionRef = useRef(page.version);
   const [dirty, setDirty] = useState(false);
+  const [change, setChange] = useState(0);
+  const changeRef = useRef(0);
+  const savingRef = useRef<Promise<boolean> | null>(null);
+  const draftMetadata = useRef({ title: page.title, summary: page.summary ?? "" });
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -176,7 +163,11 @@ export function WikiEditor({
   const [imageAlt, setImageAlt] = useState("");
   const [imageCaption, setImageCaption] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [videoPreparing, setVideoPreparing] = useState(false);
+  const [uploadCount, setUploadCount] = useState(0);
+  const uploadingRef = useRef(0);
+  const uploadQueue = useRef(Promise.resolve());
+  const retries = useRef(new Map<string, () => void>());
+  const uploadAbort = useRef<AbortController | null>(null);
   const [videoLanguage, setVideoLanguage] = useState(defaultLanguage);
   const [videoCaption, setVideoCaption] = useState("");
   const [embedUrl, setEmbedUrl] = useState("");
@@ -206,61 +197,88 @@ export function WikiEditor({
       attributes: {
         class: "wiki-prose wiki-editor-content min-h-[34rem] focus:outline-none",
         spellcheck: "true",
+        role: "textbox",
+        "aria-label": "Page content",
+        "aria-multiline": "true",
       },
     },
     onUpdate: () => {
       dirtyRef.current = true;
       setDirty(true);
+      setChange(++changeRef.current);
     },
   }, [editorExtensions]);
 
   const markDirty = useCallback(() => {
     dirtyRef.current = true;
     setDirty(true);
+    setChange(++changeRef.current);
   }, []);
 
-  const save = useCallback(async () => {
-    if (!editor || conflict || !dirtyRef.current) return true;
+  const save = useCallback((): Promise<boolean> => {
+    if (savingRef.current) return savingRef.current;
+    if (!editor || conflict || !dirtyRef.current) return Promise.resolve(!conflict);
+    const savedChange = changeRef.current;
+    const snapshot = { ...draftMetadata.current, content: JSON.parse(JSON.stringify(editor.getJSON())) as WikiDocument };
     setSaving(true);
-    let result: Awaited<ReturnType<typeof updateWikiPageDraft>>;
-    try {
-      result = await updateWikiPageDraft({
-        pageId: page.id,
-        expectedVersion: versionRef.current,
-        title,
-        summary: summary || null,
-        content: JSON.parse(JSON.stringify(editor.getJSON())) as WikiDocument,
-      });
-    } catch {
-      setSaving(false);
-      toast.error("The draft could not be saved. Your work is still in this tab.");
-      return false;
-    }
-    setSaving(false);
-    if (!result.ok) {
-      if (result.error.code === "WIKI_CONFLICT") setConflict(true);
-      toast.error(result.error.message);
-      return false;
-    }
-    const nextVersion = result.data?.version ?? versionRef.current + 1;
-    versionRef.current = nextVersion;
-    setVersion(nextVersion);
-    dirtyRef.current = false;
-    setDirty(false);
-    setSavedAt(new Date(result.data?.updatedAt ?? Date.now()));
-    router.refresh();
-    return true;
-  }, [conflict, editor, page.id, router, summary, title]);
+    const run = async () => {
+      let result: Awaited<ReturnType<typeof updateWikiPageDraft>>;
+      try {
+        result = await updateWikiPageDraft({ pageId: page.id, expectedVersion: versionRef.current, title: snapshot.title, summary: snapshot.summary || null, content: snapshot.content });
+      } catch {
+        toast.error("The draft could not be saved. Your work is still in this tab.");
+        return false;
+      }
+      if (!result.ok) {
+        if (result.error.code === "WIKI_CONFLICT") setConflict(true);
+        toast.error(result.error.message);
+        return false;
+      }
+      const nextVersion = result.data?.version ?? versionRef.current + 1;
+      versionRef.current = nextVersion;
+      setVersion(nextVersion);
+      if (changeRef.current === savedChange) {
+        dirtyRef.current = false;
+        setDirty(false);
+      }
+      setSavedAt(new Date(result.data?.updatedAt ?? Date.now()));
+      router.refresh();
+      return true;
+    };
+    const pending = run().finally(() => { savingRef.current = null; setSaving(false); });
+    savingRef.current = pending;
+    return pending;
+  }, [conflict, editor, page.id, router]);
+
+  async function saveLatest() {
+    while (dirtyRef.current) { if (!(await save())) return false; }
+    return !conflict;
+  }
 
   useEffect(() => {
-    if (!dirty || conflict) return;
+    if (!dirty || conflict || saving) return;
     const timer = window.setTimeout(() => void save(), 1500);
     return () => window.clearTimeout(timer);
-  }, [dirty, conflict, save, title, summary]);
+  }, [dirty, conflict, saving, change, save]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    uploadAbort.current = controller;
+    const preventFileNavigation = (event: DragEvent) => {
+      if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      controller.abort();
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!dirtyRef.current) return;
+      if (!dirtyRef.current && !uploadingRef.current) return;
       event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
@@ -309,150 +327,63 @@ export function WikiEditor({
     );
   }
 
-  async function addImage() {
-    if (!editor || !imageFile) return;
-    if (imageFile.size > 20 * 1024 * 1024) {
-      toast.error("Wiki images must be 20 MB or smaller.");
-      return;
-    }
-    if (!imageAlt.trim() && imageAlt !== "") return;
-    const tempId = crypto.randomUUID();
-    setMedia((current) => [
-      ...current,
-      { id: tempId, label: imageFile.name, percent: 0, status: "uploading" },
-    ]);
-    setImageOpen(false);
-    try {
-      const presign = await fetch("/api/wiki/media/image/presign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pageId: page.id,
-          fileName: imageFile.name,
-          contentType: imageFile.type,
-          sizeBytes: imageFile.size,
-        }),
+  function queueFiles(files: File[], metadata: { alt?: string; caption?: string; language?: string } = {}) {
+    if (!editor) return;
+    for (const file of files) {
+      const error = wikiUploadError(file);
+      if (error) { toast.error(`${file.name}: ${error}`); continue; }
+      const id = crypto.randomUUID();
+      let bookmark = editor.state.selection.getBookmark();
+      const mapPosition: Parameters<typeof editor.on<"transaction">>[1] = ({ transaction }) => { bookmark = bookmark.map(transaction.mapping); };
+      editor.on("transaction", mapPosition);
+      setMedia(current => [...current, { id, label: file.name, percent: 0, status: "queued" }]);
+      uploadingRef.current += 1;
+      setUploadCount(uploadingRef.current);
+      uploadQueue.current = uploadQueue.current.then(async () => {
+        try {
+          if (uploadAbort.current?.signal.aborted || editor.isDestroyed) return;
+          updateMedia(id, { status: "uploading" });
+          const node = await uploadWikiFile(file, {
+            pageId: page.id,
+            spokenLanguage: metadata.language ?? videoLanguage,
+            alt: metadata.alt, caption: metadata.caption,
+            signal: uploadAbort.current?.signal,
+            onProgress: progress => updateMedia(id, progress),
+          });
+          if (editor.isDestroyed || uploadAbort.current?.signal.aborted) return;
+          const selection = bookmark.resolve(editor.state.doc);
+          editor.commands.insertContentAt({ from: selection.from, to: selection.to }, node, { updateSelection: false });
+          updateMedia(id, { status: "ready", percent: 100, mediaId: String(node.attrs?.mediaId ?? ""), videoReady: node.type === "wikiVideo", captionStatus: node.type === "wikiVideo" ? "not_requested" : undefined });
+          retries.current.delete(id);
+        } catch (cause) {
+          if (cause instanceof DOMException && cause.name === "AbortError") return;
+          const message = cause instanceof Error ? cause.message : "Upload failed. Try again.";
+          updateMedia(id, { status: "failed", error: message });
+          retries.current.set(id, () => {
+            setMedia(current => current.filter(item => item.id !== id));
+            retries.current.delete(id);
+            queueFiles([file], metadata);
+          });
+          toast.error(`${file.name}: ${message}`);
+        } finally {
+          editor.off("transaction", mapPosition);
+          uploadingRef.current -= 1;
+          setUploadCount(uploadingRef.current);
+        }
       });
-      const start = await presign.json();
-      if (!presign.ok) throw new Error(start.error ?? "Could not start image upload");
-      await uploadWithProgress(start.uploadUrl, imageFile, imageFile.type, (percent) =>
-        updateMedia(tempId, { percent })
-      );
-      updateMedia(tempId, { status: "processing", percent: 100 });
-      const complete = await fetch("/api/wiki/media/image/complete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mediaId: start.mediaId }),
-      });
-      const result = await complete.json();
-      if (!complete.ok) throw new Error(result.error ?? "Could not process image");
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: "wikiImage",
-          attrs: {
-            mediaId: start.mediaId,
-            alt: imageAlt,
-            caption: imageCaption,
-            width: result.width,
-            height: result.height,
-          },
-        })
-        .run();
-      updateMedia(tempId, { status: "ready" });
-      toast.success("Image added");
-      setImageFile(null);
-      setImageAlt("");
-      setImageCaption("");
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Image upload failed";
-      updateMedia(tempId, { status: "failed", error: message });
-      toast.error(message);
     }
   }
 
-  async function addVideo() {
-    if (!editor || !videoFile) return;
-    setVideoPreparing(true);
-    let inspection: Awaited<ReturnType<typeof inspectWikiVideo>>;
-    try {
-      inspection = await inspectWikiVideo(videoFile);
-    } catch (cause) {
-      setVideoPreparing(false);
-      toast.error(cause instanceof Error ? cause.message : "This video could not be inspected");
-      return;
-    }
-    setVideoPreparing(false);
-    const tempId = crypto.randomUUID();
-    setMedia((current) => [
-      ...current,
-      { id: tempId, label: videoFile.name, percent: 0, status: "uploading" },
-    ]);
-    setVideoOpen(false);
-    try {
-      const response = await fetch("/api/wiki/media/video/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pageId: page.id,
-          fileName: videoFile.name,
-          contentType: "video/mp4",
-          sizeBytes: videoFile.size,
-          durationSeconds: inspection.durationSeconds,
-          width: inspection.width,
-          height: inspection.height,
-          posterSizeBytes: inspection.poster.size,
-          spokenLanguage: videoLanguage,
-        }),
-      });
-      const upload = await response.json();
-      if (!response.ok) throw new Error(upload.error ?? "Could not start video upload");
-      const posterUpload = fetch(upload.posterUploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": "image/jpeg" },
-        body: inspection.poster,
-      }).then((result) => {
-        if (!result.ok) throw new Error("Video preview upload failed");
-      });
-      await Promise.all([
-        uploadWithProgress(upload.uploadUrl, videoFile, "video/mp4", (percent) =>
-          updateMedia(tempId, { percent })
-        ),
-        posterUpload,
-      ]);
-      const completeResponse = await fetch("/api/wiki/media/video/complete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mediaId: upload.mediaId }),
-      });
-      const completed = await completeResponse.json();
-      if (!completeResponse.ok) {
-        throw new Error(completed.error ?? "Could not verify video upload");
-      }
-      updateMedia(tempId, {
-        status: "ready",
-        percent: 100,
-        mediaId: upload.mediaId,
-        videoReady: true,
-        captionStatus: "not_requested",
-      });
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: "wikiVideo",
-          attrs: { mediaId: upload.mediaId, caption: videoCaption },
-        })
-        .run();
-      toast.success("Video stored privately. Captions are optional — add a VTT if it has speech.");
-      setVideoFile(null);
-      setVideoCaption("");
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Video upload failed";
-      updateMedia(tempId, { status: "failed", error: message });
-      toast.error(message);
-    }
+  function addImage() {
+    if (!imageFile) return;
+    queueFiles([imageFile], { alt: imageAlt, caption: imageCaption });
+    setImageOpen(false); setImageFile(null); setImageAlt(""); setImageCaption("");
+  }
+
+  function addVideo() {
+    if (!videoFile) return;
+    queueFiles([videoFile], { caption: videoCaption, language: videoLanguage });
+    setVideoOpen(false); setVideoFile(null); setVideoCaption("");
   }
 
   function closeEmbedDialog() {
@@ -547,7 +478,7 @@ export function WikiEditor({
 
   function publish() {
     startPublish(async () => {
-      if (!(await save())) return;
+      if (!(await saveLatest())) return;
       const result = await publishWikiPage(page.id);
       if (!result.ok) {
         toast.error(result.error.message);
@@ -567,7 +498,7 @@ export function WikiEditor({
         }
         dirtyRef.current = false;
         setDirty(false);
-      } else if (!(await save())) {
+      } else if (!(await saveLatest())) {
         return;
       }
 
@@ -607,11 +538,22 @@ export function WikiEditor({
         </div>
       ) : null}
 
-      <div className="wiki-editor-paper">
+      {page.publishedRevisionId ? <p className="text-sm text-muted-foreground">You’re editing unpublished changes. Readers will see the current published version until you publish again.</p> : null}
+      <FileInput multiple value={[]} aria-label="Page attachments"
+        onValueChange={(_, details) => {
+          if (details.reason === "drop" && details.event instanceof DragEvent) {
+            const point = editor.view.posAtCoords({ left: details.event.clientX, top: details.event.clientY });
+            if (point) editor.commands.setTextSelection(point.pos);
+          }
+          queueFiles(details.added);
+        }}
+      >
+      <FileInputDropzone className="wiki-editor-paper group/wiki-drop relative">
+        <div className="pointer-events-none absolute inset-0 z-30 hidden flex-col items-center justify-center gap-3 rounded-xl border-2 border-primary bg-background/90 text-center font-medium text-foreground group-data-dragging/wiki-drop:flex"><Upload className="size-8 text-primary" />Drop files to upload privately</div>
         <div className="space-y-3 border-b px-4 py-5 sm:px-8">
           <Textarea
             value={title}
-            onChange={(event) => { setTitle(event.target.value); markDirty(); }}
+            onChange={(event) => { draftMetadata.current.title = event.target.value; setTitle(event.target.value); markDirty(); }}
             aria-label="Page title"
             maxLength={160}
             rows={2}
@@ -619,7 +561,7 @@ export function WikiEditor({
           />
           <Textarea
             value={summary}
-            onChange={(event) => { setSummary(event.target.value); markDirty(); }}
+            onChange={(event) => { draftMetadata.current.summary = event.target.value; setSummary(event.target.value); markDirty(); }}
             aria-label="Page summary"
             placeholder="A short description that helps teammates know when to use this tutorial."
             maxLength={500}
@@ -658,7 +600,13 @@ export function WikiEditor({
             <DialogContent>
               <DialogHeader><DialogTitle>Add an image</DialogTitle><DialogDescription>JPEG, PNG, or WebP up to 20 MB. Sastra removes metadata and compresses it before storage.</DialogDescription></DialogHeader>
               <div className="grid gap-4">
-                <div className="grid gap-2"><Label htmlFor="wiki-image-file">Image</Label><Input id="wiki-image-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} /></div>
+                <div className="grid gap-2"><Label htmlFor="wiki-image-file">Image</Label>
+                  <FileInput aria-label="Image file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" value={imageFile ? [imageFile] : []} onValueChange={files => setImageFile(files[0] ?? null)} onReject={() => toast.error("Choose a JPEG, PNG, or WebP image.")}>
+                    <FileInputDropzone className="rounded-lg border border-dashed p-3 data-dragging:border-primary data-dragging:bg-primary/10">
+                      <FileInputTrigger id="wiki-image-file" render={<Button variant="outline" className="w-full min-w-0 justify-start" />}><Upload /><span className="truncate">{imageFile?.name ?? "Choose or drop an image"}</span></FileInputTrigger>
+                    </FileInputDropzone>
+                  </FileInput>
+                </div>
                 <div className="grid gap-2"><Label htmlFor="wiki-image-alt">Alt text</Label><Input id="wiki-image-alt" value={imageAlt} onChange={(e) => setImageAlt(e.target.value)} placeholder="Describe the information in the image, or leave empty if decorative" /></div>
                 <div className="grid gap-2"><Label htmlFor="wiki-image-caption">Caption</Label><Input id="wiki-image-caption" value={imageCaption} onChange={(e) => setImageCaption(e.target.value)} /></div>
               </div>
@@ -670,11 +618,17 @@ export function WikiEditor({
             <DialogContent>
               <DialogHeader><DialogTitle>Upload a private video</DialogTitle><DialogDescription>Compressed MP4 only, up to 30 minutes, 500 MB, 4K, and an average of 8 Mbps. Sastra checks compatibility and creates a first-frame preview before uploading privately to R2.</DialogDescription></DialogHeader>
               <div className="grid gap-4">
-                <div className="grid gap-2"><Label htmlFor="wiki-video-file">MP4 video</Label><Input id="wiki-video-file" type="file" accept="video/mp4,.mp4" onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)} /></div>
+                <div className="grid gap-2"><Label htmlFor="wiki-video-file">MP4 video</Label>
+                  <FileInput aria-label="MP4 video file" accept="video/mp4,.mp4" value={videoFile ? [videoFile] : []} onValueChange={files => setVideoFile(files[0] ?? null)} onReject={() => toast.error("Choose an MP4 video.")}>
+                    <FileInputDropzone className="rounded-lg border border-dashed p-3 data-dragging:border-primary data-dragging:bg-primary/10">
+                      <FileInputTrigger id="wiki-video-file" render={<Button variant="outline" className="w-full min-w-0 justify-start" />}><Upload /><span className="truncate">{videoFile?.name ?? "Choose or drop an MP4"}</span></FileInputTrigger>
+                    </FileInputDropzone>
+                  </FileInput>
+                </div>
                 <div className="grid gap-2"><Label htmlFor="wiki-video-language">Spoken language</Label><Input id="wiki-video-language" value={videoLanguage} onChange={(e) => setVideoLanguage(e.target.value)} placeholder="BCP 47 code, for example en or fr" /></div>
                 <div className="grid gap-2"><Label htmlFor="wiki-video-caption">Caption</Label><Input id="wiki-video-caption" value={videoCaption} onChange={(e) => setVideoCaption(e.target.value)} /></div>
               </div>
-              <DialogFooter><Button variant="outline" disabled={videoPreparing} onClick={() => setVideoOpen(false)}>Keep editing</Button><Button disabled={!videoFile || !videoLanguage.trim() || videoPreparing} onClick={() => void addVideo()}>{videoPreparing ? <><Loader2 className="animate-spin" />Checking video…</> : "Upload video"}</Button></DialogFooter>
+              <DialogFooter><Button variant="outline" onClick={() => setVideoOpen(false)}>Keep editing</Button><Button disabled={!videoFile || !videoLanguage.trim()} onClick={() => void addVideo()}>Upload video</Button></DialogFooter>
             </DialogContent>
           </Dialog>
           <Dialog open={embedOpen} onOpenChange={(open) => { if (!open) closeEmbedDialog(); }}>
@@ -691,20 +645,22 @@ export function WikiEditor({
         </div>
 
         {media.length > 0 ? (
-          <div className="grid gap-2 border-b bg-muted/25 px-4 py-3 sm:px-8">
+          <div className="grid gap-2 border-b bg-muted/25 px-4 py-3 sm:px-8" aria-live="polite">
             {media.map((item) => (
               <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                 {item.status === "ready" ? <Check className="size-4 text-success" /> : item.status === "failed" ? <AlertTriangle className="size-4 text-destructive" /> : <Loader2 className="size-4 animate-spin text-primary" />}
                 <span className="min-w-32 flex-1 truncate">{item.label}</span>
-                <span className="max-w-[min(40vw,24rem)] truncate text-xs tabular-nums text-muted-foreground" title={item.error}>{item.status === "processing" ? item.videoReady ? "Finishing up…" : "Verifying private upload…" : item.status === "failed" ? item.error ?? "Failed" : item.status === "ready" ? "Ready" : `${item.percent}%`}</span>
+                <span className="max-w-full text-xs tabular-nums text-muted-foreground sm:max-w-sm" title={item.error}>{item.status === "queued" ? "Queued…" : item.status === "processing" ? item.videoReady ? "Finishing up…" : "Checking private upload…" : item.status === "failed" ? item.error ?? "Failed" : item.status === "ready" ? "Ready" : `${item.percent}%`}</span>
+                {item.status === "failed" ? <Button size="sm" variant="outline" onClick={() => retries.current.get(item.id)?.()}><RotateCcw /> Retry upload</Button> : null}
                 {item.mediaId && item.videoReady ? (
                   item.captionStatus === "ready" ? (
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Captions className="size-3.5" /> Captions added</span>
                   ) : item.captionStatus === "not_needed" ? null : (
                     <div className="ml-7 flex w-full flex-wrap items-center gap-1 sm:ml-0 sm:w-auto sm:shrink-0">
                       <span className="text-xs text-muted-foreground">Captions optional</span>
-                      <Button nativeButton={false} render={<label htmlFor={`captions-${item.id}`} />} variant="ghost" size="xs"><Captions /> Add VTT</Button>
-                      <input id={`captions-${item.id}`} type="file" accept="text/vtt,.vtt" className="sr-only" onChange={(event) => void uploadCaptions(item, event.target.files?.[0] ?? null)} />
+                      <FileInput aria-label={`Captions for ${item.label}`} accept="text/vtt,.vtt" value={[]} onValueChange={files => void uploadCaptions(item, files[0] ?? null)} onReject={() => toast.error("Choose a WebVTT caption file.")}>
+                        <FileInputTrigger render={<Button variant="ghost" size="xs" />}><Captions /> Add VTT</FileInputTrigger>
+                      </FileInput>
                       <Button variant="ghost" size="xs" onClick={() => void markNoSpeech(item)}><VolumeX /> No speech</Button>
                     </div>
                   )
@@ -714,26 +670,32 @@ export function WikiEditor({
           </div>
         ) : null}
 
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground sm:px-8">
+          <FileInputTrigger render={<Button variant="ghost" size="sm" />}><Paperclip /> Add files</FileInputTrigger>
+          <span>Drop or paste images, MP4 videos, and files into the page.</span>
+          <span>Images up to 20 MB · MP4 up to 500 MB · Other files up to 50 MB</span>
+        </div>
         <EditorContent editor={editor} />
-      </div>
+      </FileInputDropzone>
+      </FileInput>
 
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          {saving ? <><Loader2 className="size-4 animate-spin" /> Saving your draft…</> : dirty ? "Waiting to save…" : savedAt ? `Draft saved ${savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `Draft version ${version}`}
+          {uploadCount > 0 ? `${uploadCount} upload${uploadCount === 1 ? "" : "s"} remaining…` : saving ? <><Loader2 className="size-4 animate-spin" /> Saving your draft…</> : dirty ? "Waiting to save…" : savedAt ? `Draft saved ${savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `Draft version ${version}`}
         </div>
         <div className="flex flex-wrap gap-2">
           <WikiRevisionHistory pageId={page.id} revisions={revisions} />
           <Button
             variant="outline"
-            disabled={closing || publishing || saving}
+            disabled={closing || publishing || saving || uploadCount > 0}
             title="Leave the editor; saved draft changes are kept"
             onClick={cancelEditing}
           >
             {closing ? <Loader2 className="animate-spin" /> : <X />}
             {closing ? "Closing…" : "Cancel"}
           </Button>
-          <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void moveToTrash()}><Trash2 />Move to trash</Button>
-          <Button disabled={publishing || saving || conflict} onClick={publish}>{publishing ? <Loader2 className="animate-spin" /> : <Send />}Publish</Button>
+          <Button variant="ghost" className="text-destructive hover:text-destructive" disabled={uploadCount > 0} onClick={() => void moveToTrash()}><Trash2 />Move to trash</Button>
+          <Button disabled={publishing || saving || conflict || uploadCount > 0} onClick={publish}>{publishing ? <Loader2 className="animate-spin" /> : <Send />}{page.publishedRevisionId ? "Publish changes" : "Publish"}</Button>
         </div>
       </div>
     </div>
@@ -753,19 +715,16 @@ function ToolbarButton({
   onClick: () => void;
   children: React.ReactElement<{ className?: string }>;
 }) {
-  return (
-    <Button
-      type="button"
-      variant={active ? "secondary" : "ghost"}
-      size="icon-sm"
-      className="pointer-coarse:size-11"
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
+  const props = {
+    variant: active ? "secondary" : "ghost",
+    size: "icon-sm",
+    className: "pointer-coarse:size-11",
+    "aria-label": label,
+    title: label,
+    disabled,
+    children,
+  } as const;
+  return active === undefined
+    ? <Button type="button" onClick={onClick} {...props} />
+    : <Toggle pressed={active} onPressedChange={onClick} {...props} />;
 }

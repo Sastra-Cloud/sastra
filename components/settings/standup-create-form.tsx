@@ -4,6 +4,7 @@ import { startTransition, useActionState } from "react";
 
 import { createStandup, type StandupState } from "@/lib/standup/config-actions";
 import { thrownMutationMessage } from "@/lib/actions/result";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,11 +51,11 @@ export function StandupCreateForm({ defaultTimezone }: { defaultTimezone: string
             <Label>Days</Label>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((d) => (
-                <label key={d.v} className="flex items-center gap-1 text-sm">
-                  <input
-                    type="checkbox"
+                <label key={d.v} className="flex items-center gap-1 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+                  <Checkbox
                     name="days"
-                    value={d.v}
+                    submitOnEnter={false}
+                    value={String(d.v)}
                     defaultChecked={d.v >= 1 && d.v <= 5}
                   />
                   {d.l}

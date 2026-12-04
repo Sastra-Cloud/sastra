@@ -5,6 +5,7 @@ import { Brain, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateEmailTaskPreferences } from "@/lib/email/task-suggestion-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function EmailTaskPreferences({
@@ -85,12 +86,11 @@ function PreferenceRow({
         <span className="block text-sm font-medium">{label}</span>
         <span className="block text-xs leading-5 text-muted-foreground">{description}</span>
       </span>
-      <input
-        type="checkbox"
-        className="size-5 shrink-0"
+      <Checkbox
+        className="size-5"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
+        onCheckedChange={onChange}
       />
     </label>
   );

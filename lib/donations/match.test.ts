@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDonationSuggestion } from "./match";
+import { buildDonationSuggestion, buildSeriesDonationSuggestion } from "./match";
 import { initialDonationAllocationDrafts } from "./allocation-draft";
 
 const projects = [
@@ -23,6 +23,19 @@ const projects = [
 ];
 
 describe("donation matching", () => {
+  it("suggests an exact series named in the note and flags a named book or payment", () => {
+    const input = {
+      notes: "For the Garden Stories books, volume two",
+      series: [{ id: "garden", name: "Garden Stories" }],
+      projectTitles: ["Garden Stories Volume One"],
+      hasPaymentMatch: false,
+    };
+    expect(buildSeriesDonationSuggestion(input)).toMatchObject({ id: "garden", source: "note", conflict: false });
+    expect(buildSeriesDonationSuggestion({ ...input, notes: "Garden Stories Volume One" })).toMatchObject({ conflict: true });
+    expect(buildSeriesDonationSuggestion({ ...input, hasPaymentMatch: true })).toMatchObject({ conflict: true });
+    expect(buildSeriesDonationSuggestion({ ...input, notes: "Stories told in a garden" })).toBeUndefined();
+    expect(buildSeriesDonationSuggestion({ ...input, series: [...input.series, { id: "other", name: "Garden Stories" }] })).toBeUndefined();
+  });
   it("uses a reviewed shared MoU split for an exact payment", () => {
     const result = buildDonationSuggestion({
       donation: {

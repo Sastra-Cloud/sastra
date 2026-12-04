@@ -6,7 +6,7 @@ import { Pin } from "lucide-react";
 import { toast } from "sonner";
 
 import { setProjectPinned } from "@/lib/chat/actions";
-import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 
 export function ProjectPinToggle({
@@ -14,24 +14,25 @@ export function ProjectPinToggle({
   projectTitle,
   pinned,
   className,
+  revealOnHover = false,
 }: {
   projectId: string;
   projectTitle: string;
   pinned: boolean;
   className?: string;
+  revealOnHover?: boolean;
 }) {
   const router = useRouter();
   const [optimisticPinned, setOptimisticPinned] = useState(pinned);
   const [pending, startTransition] = useTransition();
-  const nextPinned = !optimisticPinned;
 
   return (
-    <Button
-      type="button"
+    <Toggle
       variant="ghost"
       size="icon"
       disabled={pending}
-      aria-pressed={optimisticPinned}
+      pressed={optimisticPinned}
+      data-hover-action={revealOnHover ? "" : undefined}
       aria-label={
         optimisticPinned ? `Unpin ${projectTitle}` : `Pin ${projectTitle}`
       }
@@ -41,9 +42,9 @@ export function ProjectPinToggle({
         optimisticPinned && "text-primary",
         className
       )}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
+      onClick={(event) => event.stopPropagation()}
+      onPressedChange={(nextPinned, details) => {
+        details.event?.preventDefault();
         setOptimisticPinned(nextPinned);
         startTransition(async () => {
           try {
@@ -57,6 +58,6 @@ export function ProjectPinToggle({
       }}
     >
       <Pin className={cn("size-4", !optimisticPinned && "rotate-45")} />
-    </Button>
+    </Toggle>
   );
 }

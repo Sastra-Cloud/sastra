@@ -1,5 +1,7 @@
 "use server";
 
+import { generatedDocumentFilename } from "@/lib/files/document-name";
+
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
@@ -146,7 +148,7 @@ export async function generateSponsorshipInvoice(id: string, version: number): P
     recipientEmail: record.recipientEmail, recipientAddress: record.recipientAddress, amount: total / 100,
     currency: record.currency, issueDate, dueDate: record.dueDate, description: record.title, lineItems, notes: record.notes });
   const fileId = randomUUID();
-  const filename = `invoice-${invoiceNumber}.pdf`;
+  const filename = generatedDocumentFilename(issuer, `invoice-${invoiceNumber}`, "pdf");
   const key = buildKey(fileId, filename);
   await putObject(key, pdf, "application/pdf");
   let retained = false;

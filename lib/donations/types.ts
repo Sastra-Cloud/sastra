@@ -25,6 +25,35 @@ export type DonationSuggestion = {
   candidateProjectIds: string[];
 };
 
+export type DonationSeriesSuggestion = {
+  id: string;
+  name: string;
+  source: "campaign" | "note";
+  evidence?: string;
+  conflict: boolean;
+};
+
+export type DonationSeriesDraft = {
+  key: string;
+  seriesId: string;
+  seriesTitle: string;
+  amount: string;
+  netAmount: string;
+  refundOfId?: string | null;
+  rememberCampaign?: boolean;
+};
+
+export type DonationSeriesRefundSource = {
+  id: string;
+  seriesId: string;
+  donor: string;
+  date: string;
+  grossCents: number;
+  netCents: number;
+  availableCents: number;
+  books: { id: string; title: string; balanceCents: number }[];
+};
+
 export type DonationRowDTO = {
   id: string;
   importId: string;
@@ -59,6 +88,10 @@ export type DonationRowDTO = {
   allocatedAmount: string;
   unallocatedAmount: string;
   suggestion: DonationSuggestion;
+  seriesAllocations?: DonationSeriesDraft[];
+  seriesSuggestion?: DonationSeriesSuggestion;
+  campaignMatchLabel?: string | null;
+  reviewedVersion?: string;
 };
 
 export type DonationImportDTO = {
@@ -107,6 +140,8 @@ export type DonationWorkspaceDTO = {
   formats: DonationCsvFormatDTO[];
   projects: DonationProjectOption[];
   mouPayments: DonationMouPaymentOption[];
+  series?: { id: string; name: string; currency: string; status: "open" | "closed" | "archived" }[];
+  seriesRefundSources?: DonationSeriesRefundSource[];
   summary: {
     needsReviewCount: number;
     needsReviewAmount: string;

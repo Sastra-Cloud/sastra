@@ -11,6 +11,7 @@ import {
   sendInterview,
 } from "@/lib/ai/planner-actions";
 import type { ConversationMessage, ProposedPlan } from "@/lib/ai/types";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -110,13 +111,13 @@ export function PlannerWorkspace({
 
   return (
     <>
-    <div className="@container/planner min-w-0 space-y-4">
+    <div className="@container/planner min-w-0 space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-4 lg:space-y-0">
       <header className="hidden space-y-1 lg:block">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Plan with AI</h1>
         <p className="text-xs text-muted-foreground">Draft status: {initialStatus.replaceAll("_", " ")}</p>
       </header>
-      <div className={cn("grid min-w-0 items-start gap-6", plan && "@[80rem]/planner:grid-cols-[minmax(26rem,36rem)_minmax(0,56rem)]")}>
-    <div ref={viewportRef} data-mobile-conversation={mode === "interview" ? "" : undefined} className={cn("conversation-route flex h-[var(--conversation-height,calc(100dvh-7.5rem))] min-h-0 w-full flex-col lg:max-w-2xl lg:gap-3", mode !== "interview" && "hidden @[80rem]/planner:flex")}>
+      <div className={cn("grid min-w-0 items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]", plan && "@[80rem]/planner:grid-cols-[minmax(26rem,36rem)_minmax(0,56rem)]")}>
+    <div ref={viewportRef} data-mobile-conversation={mode === "interview" ? "" : undefined} className={cn("conversation-route flex min-h-0 w-full flex-col lg:h-full lg:max-w-2xl lg:gap-3", mode !== "interview" && "hidden @[80rem]/planner:flex")}>
       <div className="lg:hidden"><ConversationHeader title="Plan with AI" subtitle={`Draft · ${initialStatus.replaceAll("_", " ")}`} backHref="/projects/plan" /></div>
       <h2 className="hidden font-heading text-lg font-semibold lg:block">Interview</h2>
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -370,12 +371,11 @@ function PlanReview({
                       onChange={(e) => setTask(pi, ti, { name: e.target.value })}
                       className="flex-1"
                     />
-                    <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <input
-                        type="checkbox"
+                    <label className="flex items-center gap-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
+                      <Checkbox
                         checked={!!t.isPerUnit}
-                        onChange={(e) =>
-                          setTask(pi, ti, { isPerUnit: e.target.checked })
+                        onCheckedChange={(checked) =>
+                          setTask(pi, ti, { isPerUnit: checked })
                         }
                       />
                       per chapter

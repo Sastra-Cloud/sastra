@@ -9,14 +9,14 @@ import {
 } from "@/lib/budget/export";
 import { getObjectBuffer } from "@/lib/r2";
 import {
-  getWorkspaceLogoFile,
+  getDocumentLogoFile,
   getWorkspaceSettings,
 } from "@/lib/workspace/queries";
 
 /** Load workspace branding + logo bytes for the quotation workbook. */
 async function loadBranding(): Promise<QuotationBranding> {
   const settings = await getWorkspaceSettings();
-  const logoFile = await getWorkspaceLogoFile();
+  const logoFile = await getDocumentLogoFile(settings);
   let logo: QuotationBranding["logo"] = null;
   if (logoFile) {
     const extension =

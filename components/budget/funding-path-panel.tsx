@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePropState } from "@/hooks/use-prop-state";
@@ -516,35 +517,27 @@ export function FundingPathPanel({
                 if (draft.answer) save(draft, draft.answer);
               }}
             >
-              <fieldset className="space-y-2">
-                <legend className="sr-only">Partner’s answer</legend>
-                {CHOICES.map((choice) => {
-                  const selected = draft.answer === choice.value;
-                  return (
-                    <label
-                      key={choice.value}
-                      className={cn(
-                        "flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors",
-                        selected ? "border-primary bg-primary/5" : "hover:bg-muted/40"
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`${formId}-answer`}
-                        className="mt-1 size-4 accent-primary"
-                        checked={selected}
-                        onChange={() => setDraft({ ...draft, answer: choice.value })}
-                      />
-                      <span className="min-w-0">
-                        <span className="block font-medium">{choice.title}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {choice.detail}
-                        </span>
+              <RadioGroup
+                aria-label="Partner’s answer"
+                name={`${formId}-answer`}
+                value={draft.answer || null}
+                onValueChange={(answer) => { if (answer) setDraft({ ...draft, answer }); }}
+              >
+                {CHOICES.map((choice) => (
+                  <label
+                    key={choice.value}
+                    className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors has-data-checked:border-primary has-data-checked:bg-primary/5 not-has-data-checked:hover:bg-muted/40"
+                  >
+                    <RadioGroupItem value={choice.value} className="mt-1" />
+                    <span className="min-w-0">
+                      <span className="block font-medium">{choice.title}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {choice.detail}
                       </span>
-                    </label>
-                  );
-                })}
-              </fieldset>
+                    </span>
+                  </label>
+                ))}
+              </RadioGroup>
 
               {draft.answer && draft.answer !== "declined" ? (
                 <div className="grid gap-1.5">

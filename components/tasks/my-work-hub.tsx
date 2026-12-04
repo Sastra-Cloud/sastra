@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import {
   CalendarDays,
   Check,
@@ -42,7 +41,9 @@ import { startTimer, stopTimer } from "@/lib/tasks/time-actions";
 import { AgendaRow } from "@/components/agenda/agenda-view";
 import { PriorityBadge, TASK_STATUS, TASK_STATUS_ORDER } from "@/components/badges";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TaskCompleteButton } from "@/components/tasks/task-complete-button";
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
 import { TaskAttachmentShortcut } from "@/components/tasks/task-attachment-shortcut";
@@ -79,15 +80,7 @@ import { useNavigationBadgeAdjustment, useNavigationBadges } from "@/components/
 import { countDueWorkTasks, selectDueWorkTasks } from "@/lib/navigation/badges";
 import { MyWorkAttentionSummary } from "@/components/tasks/my-work-attention-summary";
 import { TaskPinButton } from "./pinned-tasks-provider";
-
-const PersonalTaskBoard = dynamic(
-  () => import("@/components/tasks/personal-task-board").then(module => module.PersonalTaskBoard),
-  { loading: () => <div role="status" aria-label="Loading board" aria-busy="true"><Skeleton className="h-72 w-full rounded-xl" /></div> },
-);
-
-function warmBoard() {
-  void import("@/components/tasks/personal-task-board").catch(() => {});
-}
+import { PersonalTaskBoard } from "./personal-task-board";
 
 // House ease + spring for list reflow when a completed row leaves.
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -127,6 +120,42 @@ const VIEW_META: Array<{
   { value: "board", label: "Board", icon: Columns3 },
   { value: "agenda", label: "Agenda", icon: CalendarDays },
 ];
+
+const SEARCH_SCOPE_EVENT = "sastra:my-work-search-scope-change";
+const unsavedSearchScopes = new Map<string, TaskSearchScope>();
+
+function subscribeSearchScope(notify: () => void) {
+  window.addEventListener("storage", notify);
+  window.addEventListener(SEARCH_SCOPE_EVENT, notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener(SEARCH_SCOPE_EVENT, notify);
+  };
+}
+
+function useTaskSearchScope(userId: string) {
+  const key = `sastra:my-work-search-scope:v1:${userId}`;
+  const readScope = useCallback((): TaskSearchScope => {
+    const unsaved = unsavedSearchScopes.get(key);
+    if (unsaved) return unsaved;
+    try {
+      return window.localStorage.getItem(key) === "all" ? "all" : "mine";
+    } catch {
+      return "mine";
+    }
+  }, [key]);
+  const scope = useSyncExternalStore<TaskSearchScope>(subscribeSearchScope, readScope, () => "mine");
+  const setScope = (next: TaskSearchScope) => {
+    try {
+      window.localStorage.setItem(key, next);
+      unsavedSearchScopes.delete(key);
+    } catch {
+      unsavedSearchScopes.set(key, next);
+    }
+    window.dispatchEvent(new Event(SEARCH_SCOPE_EVENT));
+  };
+  return [scope, setScope] as const;
+}
 
 export function MyWorkHub({
   initialTasks,
@@ -179,8 +208,7 @@ export function MyWorkHub({
   const [pending, startTransition] = useTransition();
   const [tasks, setTasks] = usePropState(initialTasks);
   const [searchQuery, setSearchQuery] = useState("");
-  // Kept while the page is open; a new visit starts with all tasks again.
-  const [searchScope, setSearchScope] = useState<TaskSearchScope>("all");
+  const [searchScope, setSearchScope] = useTaskSearchScope(currentUserId);
   const searching = searchQuery.trim().length > 0;
   const otherTasks = useOtherTaskSearch(searchQuery, initialTasks);
   useNavigationBadgeAdjustment("dueTasks",
@@ -382,37 +410,33 @@ export function MyWorkHub({
   </>);
 
   return (
-    <div className="space-y-5">
+    <Tabs
+      value={searching ? null : view}
+      onValueChange={(value) => { if (value !== null) changeView(value); }}
+      className="block space-y-5"
+    >
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <nav
+        <TabsList
+          unstyled
           aria-label="My Work views"
           className="grid shrink-0 grid-cols-3 rounded-lg bg-muted p-1 md:inline-grid md:w-auto"
         >
           {VIEW_META.map((item) => {
             const Icon = item.icon;
-            const active = view === item.value && !searching;
             return (
-              <button
+              <TabsTrigger
+                unstyled
                 key={item.value}
-                type="button"
-                onClick={() => changeView(item.value)}
-                onPointerEnter={item.value === "board" ? warmBoard : undefined}
-                onFocus={item.value === "board" ? warmBoard : undefined}
-                onTouchStart={item.value === "board" ? warmBoard : undefined}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-[background-color,color,box-shadow]",
-                  active
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+                value={item.value}
+                onClick={() => { if (!searching && view === item.value) changeView(item.value); }}
+                className="flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-[background-color,color,box-shadow] hover:text-foreground data-selected:bg-background data-selected:text-foreground data-selected:shadow-sm pointer-coarse:min-h-11"
               >
                 <Icon className="size-4" />
                 {item.label}
-              </button>
+              </TabsTrigger>
             );
           })}
-        </nav>
+        </TabsList>
         <div className="flex items-center gap-2 md:flex-1 md:justify-end">
           <TaskSearchField
             value={searchQuery}
@@ -467,43 +491,49 @@ export function MyWorkHub({
       }} /> : null}
 
       {!searching && view === "focus" ? (
-        <FocusView
-          tasks={tasks}
-          currentUserId={currentUserId}
-          dueOnly={dueOnly}
-          onShowAll={() => setDueOnly(false)}
-          emailContent={emailContent}
-          hasEmailContent={initialExternalFollowUps.length > 0 || initialEmailSuggestions.length > 0 || initialEmailTaskRules.some(rule => rule.status === "candidate")}
-          todayIso={todayIso}
-          timeZone={timeZone}
-          completedToday={completedToday}
-          trackedTodaySeconds={trackedTodaySeconds}
-          activeTimer={activeTimer}
-          pending={pending}
-          onOpen={task => { if (!task.id.startsWith("optimistic-task-")) setDetailTask(task); }}
-          onStatus={moveTask}
-          onTimer={toggleTimer}
-          onConfirmPayment={canManage ? confirmPrinterPayment : undefined}
-          onDeferredChange={planning.deferAssignment}
-          planningPendingIds={planning.pendingIds}
-        />
+        <TabsContent unstyled value="focus">
+          <FocusView
+            tasks={tasks}
+            currentUserId={currentUserId}
+            dueOnly={dueOnly}
+            onShowAll={() => setDueOnly(false)}
+            emailContent={emailContent}
+            hasEmailContent={initialExternalFollowUps.length > 0 || initialEmailSuggestions.length > 0 || initialEmailTaskRules.some(rule => rule.status === "candidate")}
+            todayIso={todayIso}
+            timeZone={timeZone}
+            completedToday={completedToday}
+            trackedTodaySeconds={trackedTodaySeconds}
+            activeTimer={activeTimer}
+            pending={pending}
+            onOpen={task => { if (!task.id.startsWith("optimistic-task-")) setDetailTask(task); }}
+            onStatus={moveTask}
+            onTimer={toggleTimer}
+            onConfirmPayment={canManage ? confirmPrinterPayment : undefined}
+            onDeferredChange={planning.deferAssignment}
+            planningPendingIds={planning.pendingIds}
+          />
+        </TabsContent>
       ) : null}
 
       {!searching && view === "board" ? (
-        <PersonalTaskBoard
-          tasks={tasks}
-          projects={projects}
-          blockedByTaskId={blockedByTaskId}
-          activeTimerTaskId={activeTimer?.taskId ?? null}
-          pending={pending}
-          onOpen={task => { if (!task.id.startsWith("optimistic-task-")) setDetailTask(task); }}
-          onStatus={moveTask}
-          onTimer={toggleTimer}
-        />
+        <TabsContent unstyled value="board">
+          <PersonalTaskBoard
+            tasks={tasks}
+            projects={projects}
+            blockedByTaskId={blockedByTaskId}
+            activeTimerTaskId={activeTimer?.taskId ?? null}
+            pending={pending}
+            onOpen={task => { if (!task.id.startsWith("optimistic-task-")) setDetailTask(task); }}
+            onStatus={moveTask}
+            onTimer={toggleTimer}
+          />
+        </TabsContent>
       ) : null}
 
       {!searching && view === "agenda" ? (
-        <AgendaView items={agendaItems} todayIso={todayIso} />
+        <TabsContent unstyled value="agenda">
+          <AgendaView items={agendaItems} todayIso={todayIso} />
+        </TabsContent>
       ) : null}
 
       {!searching && view !== "focus" ? emailContent : null}
@@ -569,7 +599,7 @@ export function MyWorkHub({
       <span className="sr-only" aria-live="polite">
         {pending ? "Saving task changes" : `${openTasks.length} open tasks, ${activeCount} active`}
       </span>
-    </div>
+    </Tabs>
   );
 }
 
@@ -691,13 +721,13 @@ function FocusView({
                 activeTimerTaskId={activeTimer?.taskId ?? null} onOpen={onOpen} onStatus={onStatus} onTimer={onTimer} onConfirmPayment={onConfirmPayment} />
             </SectionDisclosure> : null}
             {later.length > 0 ? <CollapsibleSection title={`Later · ${later.length}`} description="Tasks saved for later and farther-future work"
-              open={showLater} onToggle={() => setShowLater(value => !value)}>
+              open={showLater} onOpenChange={setShowLater}>
               <FocusTaskList tasks={later} todayIso={todayIso} timeZone={timeZone} pending={pending}
                 activeTimerTaskId={activeTimer?.taskId ?? null} onOpen={onOpen} onStatus={onStatus} onTimer={onTimer} onConfirmPayment={onConfirmPayment}
                 onDeferredChange={onDeferredChange} planningPendingIds={planningPendingIds} />
             </CollapsibleSection> : null}
             {completedToday.length > 0 ? <CollapsibleSection title={`Completed today · ${completedToday.length}`} description="A quick record of today's progress"
-              open={showCompleted} onToggle={() => setShowCompleted(value => !value)} tone="success">
+              open={showCompleted} onOpenChange={setShowCompleted} tone="success">
               <FocusTaskList tasks={completedToday} todayIso={todayIso} timeZone={timeZone} pending={pending}
                 activeTimerTaskId={activeTimer?.taskId ?? null} onOpen={onOpen} onStatus={onStatus} onTimer={onTimer} onConfirmPayment={onConfirmPayment} />
             </CollapsibleSection> : null}
@@ -974,33 +1004,32 @@ function CollapsibleSection({
   title,
   description,
   open,
-  onToggle,
+  onOpenChange,
   children,
   tone,
 }: {
   title: string;
   description: string;
   open: boolean;
-  onToggle: () => void;
+  onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
   tone?: "success";
 }) {
   return (
-    <section className="space-y-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    <Collapsible render={<section />} open={open} onOpenChange={onOpenChange}>
+      <CollapsibleTrigger
+        className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span className="min-w-0">
           <span className={cn("block text-sm font-semibold", tone === "success" && "text-success")}>{title}</span>
           <span className="block truncate text-xs text-muted-foreground">{description}</span>
         </span>
-        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      {open ? children : null}
-    </section>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="pt-2">{children}</div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -1033,25 +1062,25 @@ function AgendaView({ items, todayIso }: { items: AgendaItem[]; todayIso: string
         <p className="text-sm text-muted-foreground">
           Tasks and operational obligations ordered by deadline.
         </p>
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1" aria-label="Agenda filters">
+        <SegmentedControl
+          aria-label="Agenda filters"
+          value={filter}
+          onValueChange={(value) => { if (value !== null) setFilter(value); }}
+          className="flex max-w-full overflow-x-auto"
+        >
           {filters.map((item) => {
             const Icon = item.icon;
             return (
-              <button
+              <SegmentedControlItem
                 key={item.value}
-                type="button"
-                onClick={() => setFilter(item.value)}
-                aria-pressed={filter === item.value}
-                className={cn(
-                  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
-                  filter === item.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                )}
+                value={item.value}
+                className="flex min-h-9 shrink-0 items-center gap-1.5 px-2.5 text-xs hover:text-foreground"
               >
                 <Icon className="size-3.5" /> {item.label}
-              </button>
+              </SegmentedControlItem>
             );
           })}
-        </div>
+        </SegmentedControl>
       </div>
 
       {filtered.length === 0 ? (

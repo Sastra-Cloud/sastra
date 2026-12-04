@@ -37,7 +37,7 @@ export function ProjectCard({ p }: { p: ProjectListItem }) {
       prefetch
       className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <Card className="h-full transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-primary/10">
+      <Card className="h-full transition-shadow duration-200 hover:shadow-md hover:shadow-primary/10">
         <CardHeader>
           <div className="flex items-start gap-3">
             <ViewTransition

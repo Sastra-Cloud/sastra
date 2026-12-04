@@ -24,6 +24,8 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/files/actions.test.ts`
 - `lib/files/actions.ts`
 - `lib/files/crop-image.ts`
+- `lib/files/document-name.test.ts`
+- `lib/files/document-name.ts`
 - `lib/files/download.test.ts`
 - `lib/files/fetch-download.test.ts`
 - `lib/files/fetch-download.ts`

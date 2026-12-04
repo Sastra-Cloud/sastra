@@ -1,8 +1,9 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { clearOverdueNotificationsForTasks } from "@/lib/notifications";
 import { printerPaymentTaskTitle, printerPaymentTaskDescription } from "@/lib/print/payment-task-copy";
-import { reviewWirePayment } from "@/lib/print/wire-payment-review";
+import { getFullWirePayment, reviewWirePayment } from "@/lib/print/wire-payment-review";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -1176,42 +1177,31 @@ async function reverseAcceptedSideEffects(
     (payment, index, rows) =>
       rows.findIndex((candidate) => candidate.id === payment.id) === index
   );
-  const locked = associated.filter(
-    (payment) => payment.paidAt || payment.wireRequestedAt
-  );
-  if (locked.length) {
-    return {
-      error:
-        "This quote has a paid or wire-requested payment. Reset or delete that payment before changing the accepted quote.",
-    };
-  }
-  if (copiedTargetIds.size && quoteFiles.length) {
-    await db
-      .delete(fileAttachments)
-      .where(
-        and(
-          eq(fileAttachments.targetType, "print_payment"),
-          inArray(fileAttachments.targetId, [...copiedTargetIds]),
-          inArray(
-            fileAttachments.fileId,
-            quoteFiles.map((file) => file.fileId)
-          )
-        )
-      );
-  }
-  const removableIds = linked.map((payment) => payment.id);
-  if (removableIds.length) {
-    await db
-      .delete(fileAttachments)
-      .where(
-        and(
-          eq(fileAttachments.targetType, "print_payment"),
-          inArray(fileAttachments.targetId, removableIds)
-        )
-      );
-    await db.delete(printPayments).where(inArray(printPayments.id, removableIds));
-  }
-  return {};
+  if (!associated.length) return {};
+  return db.transaction(async tx => {
+    const payments = await tx.select().from(printPayments)
+      .where(inArray(printPayments.id, associated.map(payment => payment.id)))
+      .orderBy(printPayments.id).for("update");
+    if (payments.some(payment => payment.status === "sending" || payment.wireSentAt || payment.paidAt || payment.wireRequestedAt)) {
+      return { error: "This quote has a payment that is paid, wire-requested, or sending. Review its payment history before changing the accepted quote." };
+    }
+    if (copiedTargetIds.size && quoteFiles.length) {
+      await tx.delete(fileAttachments).where(and(
+        eq(fileAttachments.targetType, "print_payment"),
+        inArray(fileAttachments.targetId, [...copiedTargetIds]),
+        inArray(fileAttachments.fileId, quoteFiles.map(file => file.fileId)),
+      ));
+    }
+    const removableIds = linked.map(payment => payment.id);
+    if (removableIds.length) {
+      await tx.delete(fileAttachments).where(and(
+        eq(fileAttachments.targetType, "print_payment"),
+        inArray(fileAttachments.targetId, removableIds),
+      ));
+      await tx.delete(printPayments).where(inArray(printPayments.id, removableIds));
+    }
+    return {};
+  });
 }
 
 /**
@@ -1629,6 +1619,32 @@ async function syncPrintSpentToBudget(projectId: string, runId?: string | null) 
     .where(eq(budgetItems.id, runLine.id));
 }
 
+export async function markPrintPaymentWireSent(paymentId: string) {
+  const { user } = await requireRole("manager");
+  const [row] = await db.update(printPayments)
+    .set({ status: "sent", wireSentAt: new Date(), wireSentBy: user.id, updatedAt: new Date() })
+    .where(and(eq(printPayments.id, paymentId), isNull(printPayments.paidAt),
+      isNull(printPayments.wireSentAt), inArray(printPayments.status, ["planned", "requested"])))
+    .returning({ projectId: printPayments.projectId });
+  if (!row) return { error: "This payment changed. Refresh the page and review its status." };
+  await syncPrintPaymentTaskStatus(paymentId, "sent");
+  await revalidatePrint(row.projectId);
+  return {};
+}
+
+export async function undoPrintPaymentWireSent(paymentId: string) {
+  await requireRole("manager");
+  const [row] = await db.update(printPayments)
+    .set({ status: sql`CASE WHEN ${printPayments.wireRequestedAt} IS NOT NULL THEN 'requested' ELSE 'planned' END`,
+      wireSentAt: null, wireSentBy: null, updatedAt: new Date() })
+    .where(and(eq(printPayments.id, paymentId), eq(printPayments.status, "sent"), isNull(printPayments.paidAt)))
+    .returning({ projectId: printPayments.projectId, status: printPayments.status });
+  if (!row) return { error: "This payment changed. Refresh the page and review its status." };
+  await syncPrintPaymentTaskStatus(paymentId, row.status === "requested" ? "requested" : "planned");
+  await revalidatePrint(row.projectId);
+  return {};
+}
+
 export async function markPrintPaymentPaid(paymentId: string) {
   const { user } = await requireRole("manager");
   const [row] = await db
@@ -1655,7 +1671,7 @@ export async function markPrintPaymentUnpaid(paymentId: string) {
   await requireRole("manager");
   const [row] = await db
     .update(printPayments)
-    .set({ status: sql`CASE WHEN ${printPayments.wireRequestedAt} IS NOT NULL THEN 'requested' ELSE 'planned' END`, paidAt: null, paidBy: null, updatedAt: new Date() })
+    .set({ status: sql`CASE WHEN ${printPayments.wireSentAt} IS NOT NULL THEN 'sent' WHEN ${printPayments.wireRequestedAt} IS NOT NULL THEN 'requested' ELSE 'planned' END`, paidAt: null, paidBy: null, updatedAt: new Date() })
     .where(eq(printPayments.id, paymentId))
     .returning({
       projectId: printPayments.projectId,
@@ -1663,7 +1679,7 @@ export async function markPrintPaymentUnpaid(paymentId: string) {
       status: printPayments.status,
     });
   if (row) {
-    await syncPrintPaymentTaskStatus(paymentId, row.status === "requested" ? "requested" : "planned");
+    await syncPrintPaymentTaskStatus(paymentId, row.status === "sent" ? "sent" : row.status === "requested" ? "requested" : "planned");
     await syncPrintSpentToBudget(row.projectId, row.runId);
     await revalidatePrint(row.projectId, { budget: true });
   }
@@ -1688,6 +1704,7 @@ export async function deletePrintPayment(paymentId: string) {
 
 const emailSchema = z.object({
   reviewedAmount: z.string().optional(),
+  reviewedFullPaymentKey: z.uuid().optional(),
   reviewedReferenceFileId: z.uuid().nullable().optional(),
   reviewedRecipientEmail: z.email().optional(),
   subject: z.string().min(1).max(500),
@@ -2097,7 +2114,7 @@ export async function consolidatePrintInvoicePayment(paymentId: string, invoiceI
   if (!ctx) return { error: "Payment not found." };
   const result = await db.transaction(async tx => {
     await tx.select().from(printRuns).where(eq(printRuns.id, ctx.payment.runId)).for("update");
-    const payments = await tx.select().from(printPayments).where(eq(printPayments.runId, ctx.payment.runId)).for("update");
+    const payments = await tx.select().from(printPayments).where(eq(printPayments.runId, ctx.payment.runId)).orderBy(printPayments.id).for("update");
     const quotes = await tx.select().from(printQuotes).where(eq(printQuotes.runId, ctx.payment.runId)).for("update");
     const payment = payments.find(p => p.id === paymentId);
     if (!payment) return { error: "Payment changed. Refresh and review again." };
@@ -2140,7 +2157,7 @@ export async function draftWireRequest(paymentId: string) {
   const [ctx, workspace, attachedInvoices] = await Promise.all([
     paymentContext(paymentId),
     getWorkspaceSettings(),
-    invoiceAttachmentRows(paymentId),
+    invoiceAttachmentRows([paymentId]),
   ]);
   if (!ctx) return { error: "Payment not found." };
   if (attachedInvoices.length === 0) {
@@ -2201,39 +2218,93 @@ export async function draftWireRequest(paymentId: string) {
   });
 }
 
-async function invoiceAttachments(paymentId: string) {
-  const pdfs = await invoiceAttachmentRows(paymentId);
-  const attachments = [];
-  for (const file of pdfs) {
-    attachments.push({
-      filename: file.originalName,
-      content: await getObjectBuffer(file.r2Key),
-      contentType: file.mimeType,
-    });
-  }
-  return attachments;
+function fullWireReviewKey(
+  full: NonNullable<ReturnType<typeof getFullWirePayment>>,
+  contact: NonNullable<Awaited<ReturnType<typeof paymentContext>>>["contact"],
+  recipient: string,
+  fileIds: string[],
+) {
+  const reviewed = [full.deposit, full.final].map(({ id, quoteId, amount, currency }) => [id, quoteId, amount, currency]);
+  const printer = contact ? [contact.id, contact.company, contact.name, contact.email] : null;
+  const hash = createHash("sha256").update(JSON.stringify([reviewed, printer, recipient, fileIds])).digest("hex");
+  // Email drafts use UUIDs, so encode the reviewed snapshot as a UUIDv8.
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 }
 
-async function invoiceAttachmentRows(paymentId: string) {
-  const rows = await db
+export async function draftFullWireRequest(paymentId: string) {
+  const { user } = await requireRole("manager");
+  const ctx = await paymentContext(paymentId);
+  if (!ctx) return { error: "Payment not found." };
+  const [payments, quotes, workspace] = await Promise.all([
+    db.select().from(printPayments).where(eq(printPayments.runId, ctx.run.id)),
+    db.select().from(printQuotes).where(eq(printQuotes.runId, ctx.run.id)),
+    getWorkspaceSettings(),
+  ]);
+  const full = getFullWirePayment(payments, quotes);
+  if (!full || full.deposit.id !== paymentId) {
+    return { error: "Review the deposit and final payments before requesting them together." };
+  }
+  const invoices = await invoiceAttachmentRows([full.deposit.id, full.final.id]);
+  if (!invoices.length) {
+    return { error: "Upload a PDF invoice to the deposit or final payment before drafting the wire request." };
+  }
+  const recipient = ctx.settings?.financialEmail.trim() || DEFAULT_FINANCIAL_EMAIL;
+  if (invalidEmails([recipient]).length) {
+    return { error: "Add a valid finance email in Print defaults and printer contacts." };
+  }
+  const draft = wireRequestFallback({
+    amount: moneyLabel(full.amount, full.currency),
+    projectTitle: ctx.projectTitle,
+    payee: ctx.contact?.company || ctx.contact?.name || "the printer",
+    paymentStage: "full",
+    paymentBreakdown: `This covers the ${moneyLabel(full.deposit.amount, full.currency)} deposit and the ${moneyLabel(full.final.amount, full.currency)} final balance in one transfer.`,
+    purpose: ctx.run.title,
+    confirmationRecipient: ctx.contact?.email || "the printer",
+    senderName: user.name,
+    organizationName: workspace.orgName?.trim() || "Sastra workspace",
+  });
+  return {
+    ...draft,
+    recipient,
+    amount: full.amount,
+    currency: full.currency,
+    reviewKey: fullWireReviewKey(full, ctx.contact, recipient, invoices.map(file => file.id)),
+    attachments: invoices.map(({ id, originalName, mimeType, sizeBytes }) => ({
+      name: originalName,
+      mimeType,
+      sizeBytes,
+      previewUrl: `/api/files/${id}/download?inline=1`,
+      description: "Printer invoice",
+    })),
+  };
+}
+
+async function invoiceAttachmentRows(paymentIds: string[], database: Pick<typeof db, "select"> = db) {
+  const rows = await database
     .select({
+      id: files.id,
       r2Key: files.r2Key,
       originalName: files.originalName,
       mimeType: files.mimeType,
+      sizeBytes: files.sizeBytes,
     })
     .from(fileAttachments)
     .innerJoin(files, eq(files.id, fileAttachments.fileId))
     .where(
       and(
         eq(fileAttachments.targetType, "print_payment"),
-        eq(fileAttachments.targetId, paymentId),
-        eq(files.status, "ready")
+        inArray(fileAttachments.targetId, paymentIds),
+        eq(files.status, "ready"),
+        eq(files.mimeType, "application/pdf"),
       )
     )
-    .orderBy(desc(fileAttachments.createdAt));
-  return rows
-    .filter((row) => row.mimeType === "application/pdf")
-    .slice(0, 5);
+    .orderBy(desc(fileAttachments.createdAt), files.id);
+  const seen = new Set<string>();
+  return rows.filter(file => {
+    if (seen.has(file.id)) return false;
+    seen.add(file.id);
+    return true;
+  }).slice(0, 5);
 }
 
 export async function sendWireRequest(
@@ -2242,13 +2313,34 @@ export async function sendWireRequest(
 ) {
   const { user } = await requireRole("manager");
   const data = emailSchema.parse(input);
-  const review = await reviewPrintWirePayment(paymentId);
-  if (review.error) return { error: review.error };
+  if (!data.reviewedFullPaymentKey) {
+    const review = await reviewPrintWirePayment(paymentId);
+    if (review.error) return { error: review.error };
+  }
   const ctx = await paymentContext(paymentId);
   if (!ctx) return { error: "Payment not found." };
-  if (Number(data.reviewedAmount) !== Number(ctx.payment.amount)) return { error: "The payment amount changed. Close this draft and open Wire email again to review the current amount." };
+  const changedFullPayment = { error: "The full payment, recipient, or invoices changed. Reopen Request full payment to review the current details." };
+  let paymentIds = [paymentId];
+  let amount = ctx.payment.amount;
+  let invoices: Awaited<ReturnType<typeof invoiceAttachmentRows>>;
   const settings = ctx.settings ?? (await getOrCreatePrintSettings(ctx.payment.projectId));
-  const to = settings.financialEmail || DEFAULT_FINANCIAL_EMAIL;
+  const to = settings.financialEmail.trim() || DEFAULT_FINANCIAL_EMAIL;
+  if (invalidEmails([to]).length) return { error: "Add a valid finance email in Print defaults and printer contacts." };
+  if (data.reviewedFullPaymentKey) {
+    const [payments, quotes] = await Promise.all([
+      db.select().from(printPayments).where(eq(printPayments.runId, ctx.run.id)),
+      db.select().from(printQuotes).where(eq(printQuotes.runId, ctx.run.id)),
+    ]);
+    const full = getFullWirePayment(payments, quotes);
+    if (!full || full.deposit.id !== paymentId) return changedFullPayment;
+    paymentIds = [full.deposit.id, full.final.id];
+    amount = full.amount;
+    invoices = await invoiceAttachmentRows(paymentIds);
+    if (fullWireReviewKey(full, ctx.contact, to, invoices.map(file => file.id)) !== data.reviewedFullPaymentKey) return changedFullPayment;
+  } else {
+    if (Number(data.reviewedAmount) !== Number(amount)) return { error: "The payment amount changed. Close this draft and open Wire email again to review the current amount." };
+    invoices = await invoiceAttachmentRows(paymentIds);
+  }
   const cc =
     data.ccEmails !== undefined
       ? csvEmails(data.ccEmails)
@@ -2257,20 +2349,42 @@ export async function sendWireRequest(
         : [...DEFAULT_PRINT_CC_EMAILS];
   const invalid = invalidEmails(cc);
   if (invalid.length) return { error: `Check CC email: ${invalid[0]}` };
-  const attachments = await invoiceAttachments(paymentId);
-  if (attachments.length === 0) {
+  if (!invoices.length) {
     return {
       error:
         "Upload a PDF invoice to this payment before sending the wire request.",
     };
   }
-  // Claim the exact reviewed amount before external delivery. Consolidation
-  // locks this row too, so it cannot rewrite a payment during a send.
-  const [claimed] = await db.update(printPayments).set({ status: "sending", updatedAt: new Date() })
-    .where(and(eq(printPayments.id, paymentId), eq(printPayments.status, "planned"),
-      eq(printPayments.amount, ctx.payment.amount), isNull(printPayments.paidAt), isNull(printPayments.wireRequestedAt)))
-    .returning({ id: printPayments.id });
-  if (!claimed) return { error: "Payment changed or a wire request is already in progress. Refresh and check correspondence before retrying." };
+  const attachments = [];
+  try {
+    for (const file of invoices) {
+      attachments.push({ filename: file.originalName, content: await getObjectBuffer(file.r2Key), contentType: file.mimeType });
+    }
+  } catch {
+    return { error: "Could not load the invoice PDF. Please try again." };
+  }
+  if (data.reviewedFullPaymentKey) {
+    const claimed = await db.transaction(async tx => {
+      const [run] = await tx.select({ contactId: printRuns.contactId }).from(printRuns).where(eq(printRuns.id, ctx.run.id)).for("update");
+      if (!run || run.contactId !== ctx.run.contactId) return false;
+      const payments = await tx.select().from(printPayments).where(eq(printPayments.runId, ctx.run.id)).orderBy(printPayments.id).for("update");
+      const [quotes, currentInvoices] = await Promise.all([
+        tx.select().from(printQuotes).where(eq(printQuotes.runId, ctx.run.id)),
+        invoiceAttachmentRows(paymentIds, tx),
+      ]);
+      const full = getFullWirePayment(payments, quotes);
+      if (!full || fullWireReviewKey(full, ctx.contact, to, currentInvoices.map(file => file.id)) !== data.reviewedFullPaymentKey) return false;
+      await tx.update(printPayments).set({ status: "sending", updatedAt: new Date() }).where(inArray(printPayments.id, paymentIds));
+      return true;
+    });
+    if (!claimed) return changedFullPayment;
+  } else {
+    const [claimed] = await db.update(printPayments).set({ status: "sending", updatedAt: new Date() })
+      .where(and(eq(printPayments.id, paymentId), eq(printPayments.status, "planned"),
+        eq(printPayments.amount, amount), isNull(printPayments.paidAt), isNull(printPayments.wireRequestedAt)))
+      .returning({ id: printPayments.id });
+    if (!claimed) return { error: "Payment changed or a wire request is already in progress. Refresh and check correspondence before retrying." };
+  }
   let res;
   try {
     res = await sendEmail({
@@ -2280,8 +2394,10 @@ export async function sendWireRequest(
       bodyText: data.body,
       attachments,
       actingUserId: user.id,
+      idempotencyKey: data.reviewedFullPaymentKey ? `print-wire:${data.reviewedFullPaymentKey}` : undefined,
     });
   } catch {
+    await revalidatePrint(ctx.payment.projectId);
     return { error: "Wire delivery could not be confirmed. Check correspondence before retrying." };
   }
   const [thread] = await db
@@ -2289,6 +2405,17 @@ export async function sendWireRequest(
     .from(emailThreads)
     .where(eq(emailThreads.gmailThreadId, res.threadKey))
     .limit(1);
+  const requestedAt = new Date();
+  const updatedPayments = await db
+    .update(printPayments)
+    .set({
+      status: sql`CASE WHEN ${printPayments.paidAt} IS NOT NULL THEN 'paid' ELSE 'requested' END`,
+      wireRequestedAt: requestedAt,
+      wireEmailThreadId: thread?.id ?? null,
+      updatedAt: requestedAt,
+    })
+    .where(inArray(printPayments.id, paymentIds))
+    .returning({ id: printPayments.id, paidAt: printPayments.paidAt });
   if (thread) {
     await db
       .update(emailThreads)
@@ -2307,16 +2434,9 @@ export async function sendWireRequest(
       runId: ctx.payment.runId,
     });
   }
-  await db
-    .update(printPayments)
-    .set({
-      status: "requested",
-      wireRequestedAt: new Date(),
-      wireEmailThreadId: thread?.id ?? null,
-      updatedAt: new Date(),
-    })
-    .where(eq(printPayments.id, paymentId));
-  await syncPrintPaymentTaskStatus(paymentId, "requested");
+  for (const payment of updatedPayments) {
+    await syncPrintPaymentTaskStatus(payment.id, payment.paidAt ? "paid" : "requested");
+  }
   // Requesting a deposit/final wire means the run is now waiting on money.
   await advancePrintRunStatus(ctx.payment.runId, "awaiting_payment");
   await logActivity({
@@ -2325,9 +2445,13 @@ export async function sendWireRequest(
     entityType: "print",
     entityId: paymentId,
     action: "wire_request",
-    summary: `Requested wire for ${moneyLabel(ctx.payment.amount, ctx.payment.currency)}`,
+    summary: `Requested wire for ${moneyLabel(amount, ctx.payment.currency)}`,
+    data: data.reviewedFullPaymentKey ? { paymentIds } : undefined,
   });
-  await removeEmailDraftForUser(user.id, "print_wire", paymentId);
+  if (data.reviewedFullPaymentKey) {
+    await removeEmailDraftForUser(user.id, "print_wire", data.reviewedFullPaymentKey);
+  }
+  for (const id of paymentIds) await removeEmailDraftForUser(user.id, "print_wire", id);
   await revalidatePrint(ctx.payment.projectId);
   return {};
 }

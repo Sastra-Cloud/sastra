@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { partnerContacts, partners } from "@/lib/db/schema";
 import { findOrCreatePartnerContact } from "./find-or-create";
+import { refreshPartnerInvoices } from "@/lib/budget/actions";
 
 const orgSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -25,6 +26,7 @@ const contactSchema = z.object({
   isPrimary: z.boolean().optional(),
 });
 const createSchema = orgSchema.extend({ contact: contactSchema.optional() });
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function createPartner(input: z.input<typeof createSchema>) {
   const { user } = await requireRole("manager");
@@ -56,6 +58,9 @@ export async function updatePartner(
   if (data.notes !== undefined) set.notes = data.notes || null;
   await db.update(partners).set(set).where(eq(partners.id, id));
   revalidatePath("/settings/partners");
+  if (data.billingAddress !== undefined || data.name !== undefined) {
+    return refreshPartnerInvoices(id);
+  }
   return {};
 }
 
@@ -72,19 +77,21 @@ export async function addPartnerContact(
 ) {
   await requireRole("manager");
   const data = contactSchema.parse(input);
-  const [row] = await db
-    .insert(partnerContacts)
-    .values({
-      partnerId,
-      firstName: data.firstName || null,
-      lastName: data.lastName || null,
-      email: data.email || null,
-      phone: data.phone || null,
-      role: data.role || null,
-      isPrimary: data.isPrimary ?? false,
-    })
-    .returning({ id: partnerContacts.id });
-  if (data.isPrimary) await makePrimary(row.id, partnerId);
+  const row = await db.transaction(async (tx) => {
+    const [contact] = await tx
+      .insert(partnerContacts)
+      .values({
+        partnerId,
+        firstName: data.firstName || null,
+        lastName: data.lastName || null,
+        email: data.email || null,
+        phone: data.phone || null,
+        role: data.role || null,
+      })
+      .returning({ id: partnerContacts.id });
+    if (data.isPrimary) await makePrimary(tx, contact.id, partnerId);
+    return contact;
+  });
   revalidatePath("/settings/partners");
   return { id: row.id };
 }
@@ -113,32 +120,31 @@ export async function deletePartnerContact(id: string) {
   return {};
 }
 
-/** Mark a contact as the org's primary, clearing the flag on its siblings. */
-async function makePrimary(contactId: string, partnerId: string) {
-  await db
+/** Serialize primary changes for this partner and update all flags together. */
+async function makePrimary(tx: Tx, contactId: string, partnerId: string) {
+  await tx.select({ id: partners.id }).from(partners)
+    .where(eq(partners.id, partnerId)).for("no key update");
+  const updated = await tx
     .update(partnerContacts)
-    .set({ isPrimary: false, updatedAt: new Date() })
-    .where(
-      and(
-        eq(partnerContacts.partnerId, partnerId),
-        ne(partnerContacts.id, contactId)
-      )
-    );
-  await db
-    .update(partnerContacts)
-    .set({ isPrimary: true, updatedAt: new Date() })
-    .where(eq(partnerContacts.id, contactId));
+    .set({ isPrimary: sql`${partnerContacts.id} = ${contactId}`, updatedAt: new Date() })
+    .where(eq(partnerContacts.partnerId, partnerId))
+    .returning({ id: partnerContacts.id });
+  if (!updated.some((contact) => contact.id === contactId)) {
+    throw new Error("This contact is no longer available.");
+  }
 }
 
 export async function setPrimaryPartnerContact(id: string) {
   await requireRole("manager");
-  const [contact] = await db
-    .select({ partnerId: partnerContacts.partnerId })
-    .from(partnerContacts)
-    .where(eq(partnerContacts.id, id))
-    .limit(1);
-  if (!contact) return {};
-  await makePrimary(id, contact.partnerId);
+  await db.transaction(async (tx) => {
+    const [contact] = await tx
+      .select({ partnerId: partnerContacts.partnerId })
+      .from(partnerContacts)
+      .where(eq(partnerContacts.id, id))
+      .limit(1);
+    if (!contact) throw new Error("This contact is no longer available.");
+    await makePrimary(tx, id, contact.partnerId);
+  });
   revalidatePath("/settings/partners");
   return {};
 }

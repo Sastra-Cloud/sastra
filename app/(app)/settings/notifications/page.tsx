@@ -28,7 +28,7 @@ export default async function NotificationSettingsPage() {
         emailDigestTimeMinutes={prefs.emailDigestTimeMinutes}
         timezone={user.timezone || "UTC"}
       />
-      <Link href="/settings/profile#email-assistant" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Email assistant preferences → Profile</Link>
+      <Link href="/settings/profile?section=email-assistant#email-assistant" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Email assistant preferences → Profile</Link>
       </div>
       <PushSettings
         devices={devices}

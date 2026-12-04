@@ -51,12 +51,6 @@ function preferredTemplateIdForKind(
   return templates.find((t) => t.key === preferredKey)?.id ?? "none";
 }
 
-/**
- * Guided, step-by-step version of the new-project form. It is one real form with
- * the same field names as {@link NewProjectForm}, so it submits an identical
- * payload to the same `createProject` action — only the layout differs. Skipping
- * hands the user to the single-page form via `onUseForm`.
- */
 export function NewProjectGuided({
   templates,
   defaultPlanTemplateKey,
@@ -415,11 +409,11 @@ export function NewProjectGuided({
     },
   ];
 
+  // The shared draft keeps earlier answers without hidden inputs that can block submission.
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-2">
       <GuidedSteps
         steps={steps}
-        keepMounted
         finishing={pending}
         onFinish={() => formRef.current?.requestSubmit()}
         onSkip={onUseForm}

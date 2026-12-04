@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import {
   deleteProject,
+  reopenProject,
   updateProjectKind,
   updateProjectLanguages,
   updateProjectPrintFunding,
@@ -34,6 +35,7 @@ import {
   PRINT_FUNDING_STATUSES,
   type PrintFundingStatus,
 } from "@/lib/projects/print-funding";
+import { ProjectStatusBadge } from "@/components/badges";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -58,8 +60,8 @@ import {
 import {
   PROJECT_OPEN_STATUSES,
   PROJECT_STATUS_LABELS,
-  isClosedProjectStatus,
   type ProjectOpenStatus,
+  type ProjectStatus,
 } from "@/lib/projects/status";
 
 const selectClass =
@@ -68,7 +70,7 @@ const selectClass =
 const fieldClass = "h-11 sm:h-9";
 const saveButtonClass = "h-11 w-full sm:h-9 sm:w-auto";
 
-type SettingResult = { error?: string; created?: number; removed?: number; preserved?: number };
+type SettingResult = { error?: string; warning?: string; created?: number; removed?: number; preserved?: number };
 
 async function saveSetting(action: Promise<SettingResult>): Promise<SettingResult> {
   try { return await action; }
@@ -81,7 +83,7 @@ type ProjectSettingsDialogProps = {
   projectId: string;
   projectSlug: string;
   projectTitle: string;
-  status: string;
+  status: ProjectStatus;
   defaultOpen?: boolean;
   focusName?: boolean;
   kind: string | null;
@@ -149,14 +151,13 @@ export function ProjectSettingsDialog({
     (kind as ProjectKind) ?? "book"
   );
   const [kindPending, startKind] = useTransition();
-  const initialOpenStatus = isClosedProjectStatus(status)
-    ? "planning"
-    : (status as ProjectOpenStatus);
+  const initialOpenStatus = status === "completed" || status === "cancelled" ? "active" : status;
   const [statusVal, setStatusVal] =
     usePropState<ProjectOpenStatus>(initialOpenStatus);
-  const [savedStatus, setSavedStatus] =
-    usePropState<ProjectOpenStatus>(initialOpenStatus);
+  const [savedStatus, setSavedStatus] = usePropState(status);
   const [statusPending, startStatus] = useTransition();
+  const [reopenPending, startReopen] = useTransition();
+  const showReopen = status === "completed" && (savedStatus === "completed" || reopenPending);
   const [fundingVal, setFundingVal] = usePropState<PrintFundingStatus>(printFundingStatus);
   const [savedFunding, setSavedFunding] = usePropState<PrintFundingStatus>(printFundingStatus);
   const [fundingPending, startFunding] = useTransition();
@@ -212,6 +213,27 @@ export function ProjectSettingsDialog({
     if (!nextOpen && defaultOpen) {
       router.replace(`/projects/${projectSlug}`);
     }
+  }
+
+  function saveProjectStatus(next: ProjectOpenStatus) {
+    const previous = savedStatus;
+    const reopening = previous === "completed";
+    const startSave = reopening ? startReopen : startStatus;
+    setSavedStatus(next);
+    startSave(async () => {
+      const result = await saveSetting(
+        reopening ? reopenProject(projectId) : updateProjectStatus(projectId, next)
+      );
+      if (result.error) {
+        setSavedStatus(previous);
+        if (previous !== "completed" && previous !== "cancelled") setStatusVal(previous);
+        toast.error(result.error);
+        return;
+      }
+      if (result.warning) toast.warning(result.warning);
+      else toast.success(reopening ? "Project reopened" : `Project moved to ${PROJECT_STATUS_LABELS[next]}`);
+      router.refresh();
+    });
   }
 
   return (
@@ -341,61 +363,65 @@ export function ProjectSettingsDialog({
               </Button>
             </form>
           </section>
-          {!isClosedProjectStatus(status) ? (
-          <section className="grid gap-4 border-b py-5">
-            <div>
-              <h3 className="text-sm font-semibold">Lifecycle stage</h3>
-              <p className="text-sm text-muted-foreground">
-                Proposal work stays outside delivery capacity and overdue counts
-                until it moves to Planning or Active.
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <div className="grid min-w-0 gap-2">
-                <Label htmlFor="project-status">Status</Label>
-                <select
-                  id="project-status"
-                  className={selectClass}
-                  value={statusVal}
-                  onChange={(event) =>
-                    setStatusVal(event.target.value as ProjectOpenStatus)
-                  }
-                >
-                  {PROJECT_OPEN_STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {PROJECT_STATUS_LABELS[value]}
-                    </option>
-                  ))}
-                </select>
+          {status !== "cancelled" ? (
+            <section className="grid gap-4 border-b py-5">
+              <div>
+                <h3 className="text-sm font-semibold">Lifecycle stage</h3>
+                <p className="text-sm text-muted-foreground">
+                  {showReopen
+                    ? "Reopen this project to return it to Current work."
+                    : "Proposal work stays outside delivery capacity and overdue counts until it moves to Planning or Active."}
+                </p>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                className={saveButtonClass}
-                disabled={statusPending || statusVal === savedStatus}
-                onClick={() => {
-                  const previous = savedStatus;
-                  const next = statusVal;
-                  setSavedStatus(next);
-                  startStatus(async () => {
-                    const result = await saveSetting(updateProjectStatus(projectId, next));
-                    if (result.error) {
-                      setSavedStatus(previous);
-                      setStatusVal(previous);
-                      toast.error(result.error);
-                      return;
-                    }
-                    toast.success(`Project moved to ${PROJECT_STATUS_LABELS[next]}`);
-                    router.refresh();
-                  });
-                }}
-              >
-                {statusPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                Save status
-              </Button>
-            </div>
-          </section>
-        ) : null}
+              {showReopen ? (
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div><ProjectStatusBadge status={savedStatus} /></div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={saveButtonClass}
+                    disabled={reopenPending}
+                    focusableWhenDisabled
+                    aria-busy={reopenPending}
+                    onClick={() => saveProjectStatus("active")}
+                  >
+                    {reopenPending ? <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
+                    Reopen project
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div className="grid min-w-0 gap-2">
+                    <Label htmlFor="project-status">Status</Label>
+                    <select
+                      id="project-status"
+                      className={selectClass}
+                      value={statusVal}
+                      onChange={(event) =>
+                        setStatusVal(event.target.value as ProjectOpenStatus)
+                      }
+                    >
+                      {PROJECT_OPEN_STATUSES.map((value) => (
+                        <option key={value} value={value}>
+                          {PROJECT_STATUS_LABELS[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={saveButtonClass}
+                    disabled={statusPending || reopenPending || statusVal === savedStatus}
+                    onClick={() => saveProjectStatus(statusVal)}
+                  >
+                    {statusPending ? <Loader2 className="size-4 animate-spin" /> : null}
+                    Save status
+                  </Button>
+                </div>
+              )}
+            </section>
+          ) : null}
 
           <section className="grid gap-4 border-b py-5">
           <div>

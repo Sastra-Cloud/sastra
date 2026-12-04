@@ -219,6 +219,7 @@ export const budgetCategory = pgEnum("budget_category", [
   "typesetting",
   "project_management",
   "print_ship",
+  "shipping_handling",
   "audiobook",
   "video_series",
   "custom",

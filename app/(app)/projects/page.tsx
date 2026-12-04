@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderKanban, Layers3, Plus } from "lucide-react";
+import { BookOpen, FolderKanban, Layers3, Plus } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +33,7 @@ export default async function ProjectsPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 sm:justify-end">
+          {isManager ? <Link href="/book-series" className={buttonVariants({ variant: "outline" })}><BookOpen className="size-4" />Book series</Link> : null}
           {isManager ? (
             <Link
               href="/agreements"

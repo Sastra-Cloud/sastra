@@ -5,7 +5,7 @@ import { GuidedSteps, type GuidedStep } from "@/components/guidance/guided-steps
 import { useRouter } from "next/navigation";
 import { Download, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,6 +48,7 @@ const selectClass =
   "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 type Draft = Omit<PartnerQuotationInput, "lines"> & {
   amounts: Record<string, string>;
+  downloadOnSave: boolean;
 };
 type Mutation =
   { type: "save"; quote: PartnerQuotationDTO } | { type: "delete"; id: string };
@@ -60,6 +61,7 @@ function updateQuotes(current: PartnerQuotationDTO[], mutation: Mutation) {
 }
 
 export function PartnerQuotationsPanel({
+  organizationName,
   projectId,
   projectSlug,
   printRunId,
@@ -81,6 +83,7 @@ export function PartnerQuotationsPanel({
   defaultPartner = null,
 }: {
   projectId: string;
+  organizationName?: string | null;
   projectSlug: string;
   printRunId: string | null;
   quotations: PartnerQuotationDTO[];
@@ -102,7 +105,7 @@ export function PartnerQuotationsPanel({
   >;
   approvalContext: Pick<
     ComponentProps<typeof BudgetApprovalPanel>,
-    "currentUserId" | "eligibleApprovers" | "todayIso" | "defaultDueDate"
+    "canOverride" | "currentUserId" | "eligibleApprovers" | "todayIso" | "defaultDueDate"
   >;
   proposals: (ProposalDTO & { partnerQuotationId?: string | null })[];
   emailDrafts: EmailDraftDTO[];
@@ -218,8 +221,10 @@ export function PartnerQuotationsPanel({
     (item) => assignedCost(quotes, item.id) > publicLineCents(item),
   );
   const others = quotes.filter((q) => q.id !== draft?.id);
-  const remaining = (item: PartnerQuoteLine) =>
-    Math.max(0, publicLineCents(item) - assignedCost(others, item.id));
+  const availableAmounts = new Map(publicItems.map((item) => [
+    item.id,
+    Math.max(0, publicLineCents(item) - assignedCost(others, item.id)),
+  ]));
   const draftPrintOptions = draft
     ? printOptions
         .filter((option) => Object.hasOwn(draft.amounts, option.sourceQuoteId))
@@ -244,20 +249,35 @@ export function PartnerQuotationsPanel({
     lines: draftLines,
     printOptions: draftPrintOptions,
   });
-  const invalidAmounts = Boolean(
-    draft &&
-    Object.entries(draft.amounts).some(([id, amount]) => {
-      const item = publicItems.find((i) => i.id === id);
-      return (
-        !item ||
-        !Number.isFinite(Number(amount)) ||
-        Number(amount) <= 0 ||
-        Math.round(Number(amount) * 100) > remaining(item)
-      );
-    }),
-  );
+  const amountErrors = new Map<string, string>();
+  const excessLimits = new Map<string, number>();
+  let hasUnavailableCosts = false;
+  for (const [id, amount] of Object.entries(draft?.amounts ?? {})) {
+    const available = availableAmounts.get(id);
+    if (available === undefined) {
+      hasUnavailableCosts = true;
+      continue;
+    }
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value < 0.01) {
+      amountErrors.set(id, "Enter an amount greater than zero.");
+    } else if (value > available / 100) {
+      excessLimits.set(id, available);
+      amountErrors.set(id, available > 0
+        ? `Enter ${money(available)} or less.`
+        : "Untick this cost. No amount is left to assign.");
+    } else if (value !== Math.round(value * 100) / 100) {
+      amountErrors.set(id, "Use up to two decimal places.");
+    }
+  }
 
-  function edit(quote?: PartnerQuotationDTO) {
+  function quotationDownloadHref(id: string) {
+    const query = new URLSearchParams({ quotation: id });
+    if (printRunId) query.set("run", printRunId);
+    return `/api/projects/${encodeURIComponent(projectSlug)}/budget/export?${query}`;
+  }
+
+  function edit(quote?: PartnerQuotationDTO, downloadOnSave = false) {
     // A new proposal starts with the project's funding partner (unless that
     // partner already has a quotation) and every amount still available to assign.
     const partner =
@@ -280,6 +300,7 @@ export function PartnerQuotationsPanel({
       contactName: quote?.contactName ?? partner?.contactName ?? "",
       contactEmail: quote?.contactEmail ?? partner?.contactEmail ?? "",
       description: quote?.description ?? "",
+      downloadOnSave,
       amounts: quote
         ? Object.fromEntries(
             [
@@ -332,6 +353,8 @@ export function PartnerQuotationsPanel({
   const draftEmailValid =
     !draft?.contactEmail.trim() ||
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.contactEmail.trim());
+  const canSaveCosts = !hasUnavailableCosts && !amountErrors.size && draftTotal > 0 && draftTitle.trim().length > 0;
+  const canSave = canSaveCosts && draftEmailValid;
   function setAmount(id: string, value: string | null) {
     setDraft((current) => {
       if (!current) return current;
@@ -342,10 +365,17 @@ export function PartnerQuotationsPanel({
     });
   }
   function save(writeEmail = false) {
-    if (!draft || invalidAmounts || mutation.isPending(draft.id)) return;
+    if (!draft || !canSave || mutation.isPending(draft.id)) return;
     const input: PartnerQuotationInput = {
-      ...draft,
+      id: draft.id,
+      projectId: draft.projectId,
+      printRunId: draft.printRunId,
       title: draftTitle.trim(),
+      partnerId: draft.partnerId,
+      partnerName: draft.partnerName.trim(),
+      contactName: draft.contactName.trim(),
+      contactEmail: draft.contactEmail.trim(),
+      description: draft.description.trim(),
       lines: draftLines.map(({ budgetItemId, amountCents }) => ({
         budgetItemId,
         amountCents,
@@ -377,6 +407,14 @@ export function PartnerQuotationsPanel({
       onSuccess: () => {
         toast.success("Partner quotation saved");
         if (writeEmail) setWriteEmailFor(input.id);
+        if (draft.downloadOnSave) {
+          const link = document.createElement("a");
+          link.href = quotationDownloadHref(input.id);
+          link.download = "";
+          document.body.append(link);
+          link.click();
+          link.remove();
+        }
         router.refresh();
       },
     });
@@ -578,8 +616,8 @@ export function PartnerQuotationsPanel({
               ) : null}
               {stale ? (
                 <p className="text-sm text-warning-text">
-                  The project quotation changed. Edit and save this share to
-                  review the new costs.
+                  The project quotation changed. Review and save this share
+                  before downloading or sending it.
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
@@ -592,15 +630,20 @@ export function PartnerQuotationsPanel({
                   <Pencil className="size-3.5" />
                   Edit quotation
                 </Button>
-                {!stale && !pending ? (
+                {stale || pending ? (
+                  <Button variant="outline" size="sm" disabled={pending} onClick={() => edit(quote, true)}>
+                    <Download className="size-3.5" />
+                    Review to download
+                  </Button>
+                ) : (
                   <FileLink
-                    className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm"
-                    href={`/api/projects/${projectSlug}/budget/export?quotation=${quote.id}${printRunId ? `&run=${printRunId}` : ""}`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    href={quotationDownloadHref(quote.id)}
                   >
                     <Download className="size-3.5" />
-                    Download quotation
+                    Download Excel
                   </FileLink>
-                ) : null}
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -619,7 +662,7 @@ export function PartnerQuotationsPanel({
                 projectId={projectId}
                 printRunId={printRunId}
                 quotationId={quote.id}
-                quotationDownloadHref={`/api/projects/${projectSlug}/budget/export?quotation=${quote.id}${printRunId ? `&run=${printRunId}` : ""}`}
+                quotationDownloadHref={quotationDownloadHref(quote.id)}
                 hasPrintOptions={Boolean(quote.printOptions?.length)}
                 canManage
               />
@@ -642,6 +685,7 @@ export function PartnerQuotationsPanel({
                     </p>
                   ) : null}
                   <ProposalPanel
+                    organizationName={organizationName}
                     key={quote.id}
                     autoDraft={writeEmailFor === quote.id}
                     quotationId={quote.id}
@@ -696,7 +740,9 @@ export function PartnerQuotationsPanel({
           <DialogHeader>
             <DialogTitle>{guided ? "Start a proposal" : "Partner quotation"}</DialogTitle>
             <DialogDescription>
-              {guided
+              {draft?.downloadOnSave
+                ? "Review the current amounts, then save and download the Excel quotation."
+                : guided
                 ? "Three short steps. Nothing is emailed until you review and send it."
                 : "Choose the costs that need funding. You can save without a partner and assign one later."}
             </DialogDescription>
@@ -791,11 +837,18 @@ export function PartnerQuotationsPanel({
                     <Input
                       id="quotation-email"
                       type="email"
+                      aria-invalid={!draftEmailValid}
+                      aria-describedby={!draftEmailValid ? "quotation-email-error" : undefined}
                       value={draft.contactEmail}
                       onChange={(event) =>
                         setDraft({ ...draft, contactEmail: event.target.value })
                       }
                     />
+                    {!draftEmailValid ? (
+                      <p id="quotation-email-error" className="text-xs text-destructive">
+                        Enter a full email address or leave it blank.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </>
@@ -841,11 +894,11 @@ export function PartnerQuotationsPanel({
                       setDraft({
                         ...draft,
                         amounts: Object.fromEntries(
-                          publicItems
-                            .filter((item) => remaining(item) > 0)
-                            .map((item) => [
-                              item.id,
-                              (remaining(item) / 100).toFixed(2),
+                          [...availableAmounts]
+                            .filter(([, cents]) => cents > 0)
+                            .map(([id, cents]) => [
+                              id,
+                              (cents / 100).toFixed(2),
                             ]),
                         ),
                       })
@@ -853,10 +906,28 @@ export function PartnerQuotationsPanel({
                   >
                     Select remaining costs
                   </Button>
+                  {excessLimits.size ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 p-3">
+                      <p role="status" className="min-w-0 flex-1 text-sm text-destructive">
+                        Some selected amounts are above the current limits.
+                      </p>
+                      <Button type="button" size="sm" variant="outline" onClick={() => {
+                        const amounts = { ...draft.amounts };
+                        for (const [id, available] of excessLimits) {
+                          if (available > 0) amounts[id] = (available / 100).toFixed(2);
+                          else delete amounts[id];
+                        }
+                        setDraft({ ...draft, amounts });
+                      }}>
+                        Use available amounts
+                      </Button>
+                    </div>
+                  ) : null}
                   <div className="divide-y rounded-lg border">
                     {publicItems.map((item) => {
                       const checked = Object.hasOwn(draft.amounts, item.id);
-                      const available = remaining(item);
+                      const available = availableAmounts.get(item.id) ?? 0;
+                      const amountError = amountErrors.get(item.id);
                       const allocations = others
                         .map((quote) => ({
                           quote,
@@ -897,19 +968,25 @@ export function PartnerQuotationsPanel({
                               </Label>
                             </div>
                             {checked ? (
-                              <Input
-                                className="w-32"
-                                aria-label={`${item.partnerLabel || item.label} share (${currency})`}
-                                type="number"
-                                min="0.01"
-                                max={available / 100}
-                                step="0.01"
-                                required
-                                value={draft.amounts[item.id]}
-                                onChange={(event) =>
-                                  setAmount(item.id, event.target.value)
-                                }
-                              />
+                              <div className="w-32">
+                                <Input
+                                  aria-label={`${item.partnerLabel || item.label} share (${currency})`}
+                                  aria-invalid={Boolean(amountError)}
+                                  aria-describedby={amountError ? `share-error-${item.id}` : undefined}
+                                  type="number"
+                                  min="0.01"
+                                  max={available / 100}
+                                  step="0.01"
+                                  required
+                                  value={draft.amounts[item.id]}
+                                  onChange={(event) =>
+                                    setAmount(item.id, event.target.value)
+                                  }
+                                />
+                                {amountError ? (
+                                  <p id={`share-error-${item.id}`} className="mt-1 text-xs text-destructive">{amountError}</p>
+                                ) : null}
+                              </div>
                             ) : null}
                           </div>
                           {allocations.length ? (
@@ -943,9 +1020,7 @@ export function PartnerQuotationsPanel({
                       );
                     })}
                   </div>
-                  {Object.keys(draft.amounts).some(
-                    (id) => !publicItems.some((item) => item.id === id),
-                  ) ? (
+                  {hasUnavailableCosts ? (
                     <div role="alert" className="text-sm text-destructive">
                       A selected cost was deleted or hidden.{" "}
                       <Button
@@ -957,7 +1032,7 @@ export function PartnerQuotationsPanel({
                             ...draft,
                             amounts: Object.fromEntries(
                               Object.entries(draft.amounts).filter(([id]) =>
-                                publicItems.some((item) => item.id === id),
+                                availableAmounts.has(id),
                               ),
                             ),
                           })
@@ -990,7 +1065,13 @@ export function PartnerQuotationsPanel({
                 {money(draftTotal)}
               </p>
             );
-            const canSave = !invalidAmounts && draftTotal > 0 && draftTitle.trim().length > 0;
+            const saveHint = hasUnavailableCosts || amountErrors.size
+              ? "Review the selected costs to save."
+              : draftTotal <= 0
+                ? "Select at least one cost."
+                : !draftTitle.trim()
+                  ? "Enter a quotation title."
+                  : !draftEmailValid ? "Check the contact email." : null;
             const hasPartner = draft.partnerName.trim().length > 0;
             const guideSteps: GuidedStep[] = [
               {
@@ -1009,13 +1090,11 @@ export function PartnerQuotationsPanel({
                       </p>
                     </div>
                     {partnerFields}
-                    <p className={draftEmailValid ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
-                      {!draftEmailValid
-                        ? "Enter a full email address, for example name@example.org."
-                        : draft.contactEmail.trim()
+                    {draftEmailValid ? <p className="text-xs text-muted-foreground">
+                      {draft.contactEmail.trim()
                           ? "Sastra sends the proposal to this address after you review it."
                           : "You need an email to send the proposal. You can save now and add it later."}
-                    </p>
+                    </p> : null}
                   </div>
                 ),
               },
@@ -1023,7 +1102,7 @@ export function PartnerQuotationsPanel({
                 key: "costs",
                 label: "What to ask for",
                 hint: "Costs and amounts",
-                canContinue: canSave,
+                canContinue: canSaveCosts,
                 content: (
                   <div className="space-y-4">
                     <div>
@@ -1045,7 +1124,7 @@ export function PartnerQuotationsPanel({
                 label: "Review",
                 hint: "Check and save",
                 nextLabel: hasPartner ? "Save and write the email" : "Save partner quotation",
-                canContinue: canSave && draftEmailValid,
+                canContinue: canSave,
                 content: (
                   <div className="space-y-4">
                     <div>
@@ -1118,8 +1197,11 @@ export function PartnerQuotationsPanel({
                 {titleField}
                 {costFields}
                 {descriptionField}
-                <DialogFooter className="items-center gap-3">
-                  <div className="mr-auto">{total}</div>
+                <DialogFooter className="sticky -bottom-4 z-10 flex-row flex-wrap items-center justify-end gap-2 bg-popover sm:gap-3">
+                  <div className="w-full sm:mr-auto sm:w-auto">
+                    {total}
+                    {saveHint ? <p role="status" className="mt-1 text-xs text-destructive">{saveHint}</p> : null}
+                  </div>
                   <Button
                     variant="ghost"
                     type="button"
@@ -1131,7 +1213,7 @@ export function PartnerQuotationsPanel({
                     type="submit"
                     disabled={!canSave}
                   >
-                    {mutation.pending ? "Saving…" : "Save quotation"}
+                    {mutation.pending ? "Saving…" : draft.downloadOnSave ? "Save and download Excel" : "Save quotation"}
                   </Button>
                 </DialogFooter>
               </fieldset>

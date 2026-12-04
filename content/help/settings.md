@@ -2,7 +2,7 @@
 title: "Settings"
 category: "Settings"
 roles: [member, manager, admin]
-keywords: [document colors, invoice colors, table header color, quotation colors, default project team, default people, project membership, add to existing projects, google drive, reconnect google drive, drive permission, project manager, assigned project management, modules, sponsorships, sponsorship funds, enable module, disable module, without AI, missing AI key, self-hosted AI, search settings, find a setting, email assistant preferences, active email preferences, personal, publishing, AI usage, document learning, pause learning, reviewed examples, voice dictionary, project roles, IANA, pending invitations, file space, storage, storage full, out of space, upload limit, your plan, manage plan, people limit, billing address, partner address, invoice description, settings, setup, profile, timezone, languages, currency, invoice issuer, payment instructions, invoice numbering, organization donation fee, organization fee, admin fee, donation deduction, net available, templates, avatar, team, invite, roles, super admin, publishers, printers, email, default cc, cc recipients, outbound email defaults, dictionary, voice, ai, model, model routing, fallback models, Haiku, Sonnet, GPT, Gemini, DeepSeek, budget, costs, usage, cloudflare, r2, openrouter, ai key, api key, openrouter key, credits, ai credits, credits used up, buy credits, branding, logo, workspace, organization identity, aliases, internal domains, mobile settings, planning capacity, projects at once, project duration, completion date planner, work path, work paths, creative path, project type capacity, books at once, articles podcasts and video, guidance, show helpful guidance, guided setup, tips, hide tips, expert mode, security, passkey, fingerprint, trusted browser, two factor, dependency audit, security updates, check again, run security check, GitHub Actions, fast AI pre-checks, pre-check, typesafe, jev, skip AI calls]
+keywords: [document colors, invoice colors, table header color, quotation colors, default project team, default people, project membership, add to existing projects, google drive, reconnect google drive, drive permission, project manager, assigned project management, modules, sponsorships, sponsorship funds, enable module, disable module, without AI, missing AI key, self-hosted AI, search settings, find a setting, email assistant preferences, active email preferences, personal, publishing, AI usage, document learning, pause learning, reviewed examples, voice dictionary, project roles, IANA, pending invitations, file space, storage, storage full, out of space, upload limit, your plan, manage plan, people limit, billing address, partner address, invoice description, settings, setup, profile, timezone, languages, currency, shipping rate, freight rate, handling fee, shipping defaults, invoice issuer, payment instructions, invoice numbering, organization donation fee, organization fee, admin fee, donation deduction, net available, templates, avatar, team, invite, roles, super admin, publishers, printers, email, default cc, cc recipients, outbound email defaults, dictionary, voice, ai, model, model routing, fallback models, Haiku, Sonnet, GPT, Gemini, DeepSeek, budget, costs, usage, cloudflare, r2, openrouter, ai key, api key, openrouter key, credits, ai credits, credits used up, buy credits, branding, logo, workspace, organization identity, aliases, internal domains, mobile settings, planning capacity, projects at once, project duration, completion date planner, work path, work paths, creative path, project type capacity, books at once, articles podcasts and video, guidance, show helpful guidance, guided setup, tips, hide tips, expert mode, security, passkey, fingerprint, trusted browser, two factor, dependency audit, security updates, check again, run security check, GitHub Actions, fast AI pre-checks, pre-check, typesafe, jev, skip AI calls]
 order: 140
 summary: "Search personal and shared settings, reconnect Google Drive, manage Profile email preferences, the default project team, workspace defaults, publishing, AI availability, and model routing."
 ---
@@ -27,6 +27,18 @@ Toggles, roles, team status, dictionary terms, and branding update immediately
 while saving. A failed save restores the prior setting. Device push setup,
 uploads, invitations, and sign-in show progress until their external result is
 confirmed.
+
+## Shipping and handling defaults
+
+Workspace admins can open **Settings → Workspace → Publishing, budget, and
+print defaults** and find **Shipping and handling estimates**. Enter the
+**Shipping rate per cubic meter** and the **Default office handling fee** in the workspace
+currency, then choose **Save workspace settings**.
+
+Sastra starts at 189 per cubic meter with a zero handling fee. New estimates
+apply the fee once for office costs such as truck rental. In a printer quote,
+**Shipping details** lets a manager override the office fee for one quantity.
+Saved amounts update when a manager reviews and saves the estimate again.
 
 ## Default project team
 
@@ -227,8 +239,9 @@ invoice, partial-payment, and partial-use workflow.
 In **Workspace → Invoice issuer**, set an optional **Invoice issuer name** separate
 from workspace branding. When blank, invoices use the legal organization name,
 then the organization name. The chosen name is preserved on each issued invoice.
-Store your public issuer address, contact
-details, payment instructions, and an optional separate PNG or JPEG invoice logo.
+Store your public issuer address, contact details, and payment instructions.
+Set an optional PNG or JPEG **Document logo** for new invoices and Excel
+quotations. When blank, both use the workspace logo.
 Set a payment request heading and enter payee and bank details as one
 **label: value** per line. Account and routing numbers remain text, including
 leading zeros. Save settings to apply the reviewed details to new invoices.

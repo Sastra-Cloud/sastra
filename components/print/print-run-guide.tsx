@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { GuidedSteps, type GuidedStep } from "@/components/guidance/guided-steps";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -488,12 +489,11 @@ export function PrintRunGuide({
             />
           </dl>
           <label className={`flex min-h-11 items-start gap-2 text-sm ${canWriteRequest ? "cursor-pointer" : "text-muted-foreground"}`}>
-            <input
-              type="checkbox"
-              className="mt-1 size-4"
+            <Checkbox
+              className="mt-1"
               checked={writeRequest && canWriteRequest}
               disabled={!canWriteRequest}
-              onChange={(event) => setWriteRequest(event.target.checked)}
+              onCheckedChange={setWriteRequest}
             />
             <span>
               Write the price request email next

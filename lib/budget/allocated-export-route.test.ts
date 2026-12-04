@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), build: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ getSession: mocks.session }));
+vi.mock("@/lib/workspace/queries", () => ({ getWorkspaceSettings: async () => ({ orgName: "Example Ministry" }) }));
 vi.mock("@/lib/projects/queries", () => ({
   getProjectHeader: async () => ({
     id: "project",
@@ -47,4 +48,5 @@ it("uses the selected project, reprint and share when a manager downloads the qu
     "book",
   );
   expect(await response.text()).toBe("selected share");
+  expect(response.headers.get("Content-Disposition")).toContain('filename="Example-Ministry-book-partner-quotation.xlsx"');
 });

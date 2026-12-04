@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { usePropState } from "@/hooks/use-prop-state";
 
 type Holder = {
@@ -54,6 +55,20 @@ type ContactValues = {
   role: string;
 };
 type Run = (fn: () => Promise<unknown>, ok?: string, rollback?: () => void) => void;
+type SaveContact = (values: ContactValues, restoreDraft: () => void) => void;
+
+const emptyContact = { name: "", email: "", phone: "", role: "" };
+const contactHolderId = (contact: Contact) => contact.holderId;
+
+function appendContact(rows: Contact[], contact: Contact) {
+  // Keep the existing row when the directory would reuse this name or email.
+  const name = contact.name.toLowerCase();
+  const email = contact.email?.toLowerCase();
+  const exists = rows.some((row) => row.holderId === contact.holderId && (
+    row.name.trim().toLowerCase() === name || (email && row.email?.trim().toLowerCase() === email)
+  ));
+  return exists ? rows : [...rows, contact];
+}
 
 export function PublishersManager({
   holders,
@@ -66,6 +81,7 @@ export function PublishersManager({
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
+  const contactChanges = useOptimisticAction({ state: contacts, update: appendContact, getKey: contactHolderId });
 
   const run: Run = (fn, ok, rollback) =>
     start(async () => {
@@ -80,6 +96,33 @@ export function PublishersManager({
         );
       }
     });
+
+  function addContact(holderId: string, values: ContactValues, restoreDraft: () => void) {
+    const contact: Contact = {
+      id: `pending-contact-${crypto.randomUUID()}`,
+      holderId,
+      name: values.name.trim(),
+      email: values.email.trim() || null,
+      phone: values.phone.trim() || null,
+      role: values.role.trim() || null,
+    };
+    contactChanges.run(contact, async () => {
+      const id = await createContact(holderId, contact.name, contact.email ?? undefined,
+        contact.role ?? undefined, contact.phone ?? undefined);
+      if (!id) throw new Error("Couldn’t add the contact. Try again.");
+      return id;
+    }, {
+      reconcile: (id, rows) => rows.some((row) => row.id === id)
+        ? rows.filter((row) => row.id !== contact.id)
+        : rows.map((row) => row.id === contact.id ? { ...row, id } : row),
+      onSuccess: () => {
+        router.refresh();
+        toast.success("Contact added");
+      },
+      onError: restoreDraft,
+      errorMessage: "Couldn’t add the contact. Try again.",
+    });
+  }
 
   return (
     <div className="space-y-5">
@@ -143,10 +186,12 @@ export function PublishersManager({
             key={holder.id}
             holder={holder}
             holders={holders}
-            contacts={contacts.filter(
+            contacts={contactChanges.state.filter(
               (contact) => contact.holderId === holder.id
             )}
             pending={pending}
+            addingContact={contactChanges.isPending(holder.id)}
+            onAddContact={(values, restoreDraft) => addContact(holder.id, values, restoreDraft)}
             run={run}
           />
         ))}
@@ -161,12 +206,16 @@ function PublisherCard({
   holders,
   contacts,
   pending,
+  addingContact,
+  onAddContact,
   run,
 }: {
   holder: Holder;
   holders: Holder[];
   contacts: Contact[];
   pending: boolean;
+  addingContact: boolean;
+  onAddContact: SaveContact;
   run: Run;
 }) {
   const [editing, setEditing] = useState(false);
@@ -290,13 +339,13 @@ function PublisherCard({
                 source={holder}
                 holders={holders}
                 defaultTargetId={possibleDuplicate?.id}
-                pending={pending}
+                pending={pending || addingContact}
                 run={run}
               />
               <DeletePublisherDialog
                 holder={holder}
                 disabled={linked}
-                pending={pending}
+                pending={pending || addingContact}
                 run={run}
                 onOptimisticDelete={() => setRemoved(true)}
                 onRollback={() => setRemoved(false)}
@@ -321,7 +370,7 @@ function PublisherCard({
               />
             ))
           )}
-          <AddContact holderId={holder.id} pending={pending} run={run} />
+          <AddContact pending={pending || addingContact} onAdd={onAddContact} />
         </div>
       </CardContent>
     </Card>
@@ -463,6 +512,7 @@ function ContactRow({
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const saving = contact.id.startsWith("pending-contact-");
   const meta = [contact.role, contact.email, contact.phone]
     .filter(Boolean)
     .join(" · ");
@@ -496,13 +546,14 @@ function ContactRow({
       <div className="min-w-0 flex-1 text-sm">
         <span className="font-medium">{contact.name}</span>
         {meta ? <span className="text-muted-foreground"> · {meta}</span> : null}
+        {saving ? <span role="status" className="ml-2 text-xs text-muted-foreground">Saving contact…</span> : null}
       </div>
       <div className="flex shrink-0 gap-1">
-        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+        <Button variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" /> Edit
         </Button>
         <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-          <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(true)}>
+          <Button variant="ghost" size="sm" disabled={saving} onClick={() => setConfirmingDelete(true)}>
             <X className="size-3.5" /> Remove
           </Button>
           <DialogContent>
@@ -539,22 +590,21 @@ function ContactRow({
 }
 
 function AddContact({
-  holderId,
   pending,
-  run,
+  onAdd,
 }: {
-  holderId: string;
   pending: boolean;
-  run: Run;
+  onAdd: SaveContact;
 }) {
-  const [open, setOpen] = useState(false);
-  if (!open) {
+  const [draft, setDraft] = useState<ContactValues | null>(null);
+  if (!draft) {
     return (
       <Button
         variant="ghost"
         size="sm"
         className="text-muted-foreground"
-        onClick={() => setOpen(true)}
+        disabled={pending}
+        onClick={() => setDraft(emptyContact)}
       >
         <Plus className="size-3.5" /> Add contact
       </Button>
@@ -562,22 +612,14 @@ function AddContact({
   }
   return (
     <ContactForm
-      initial={{ name: "", email: "", phone: "", role: "" }}
+      initial={draft}
       pending={pending}
       submitLabel="Add contact"
-      onCancel={() => setOpen(false)}
-      onSave={(values) =>
-        run(async () => {
-          await createContact(
-            holderId,
-            values.name,
-            values.email || undefined,
-            values.role || undefined,
-            values.phone || undefined
-          );
-          setOpen(false);
-        }, "Contact added")
-      }
+      onCancel={() => setDraft(null)}
+      onSave={(values) => {
+        setDraft(null);
+        onAdd(values, () => setDraft(values));
+      }}
     />
   );
 }

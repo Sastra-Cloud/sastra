@@ -116,6 +116,7 @@ export function wireRequestFallback(input: DraftIdentity & {
   projectTitle: string;
   payee: string;
   paymentStage: string;
+  paymentBreakdown?: string;
   purpose: string;
   neededBy?: string | null;
   confirmationRecipient: string;
@@ -126,8 +127,11 @@ export function wireRequestFallback(input: DraftIdentity & {
       "Hello,",
       "",
       `Please arrange the ${input.paymentStage} payment to ${input.payee}: ${input.amount} for ${input.projectTitle}. This payment is for ${input.purpose}.`,
+      ...(input.paymentBreakdown ? [input.paymentBreakdown] : []),
       "",
-      "The invoice is attached and includes the wire instructions.",
+      input.paymentBreakdown
+        ? "Please use the attached invoice details for the transfer."
+        : "The invoice is attached and includes the wire instructions.",
       ...(input.neededBy ? ["", `Please complete the wire by ${input.neededBy}.`] : []),
       "",
       `Please send payment confirmation to ${input.confirmationRecipient}.`,

@@ -21,7 +21,7 @@ import { getDriveAttachContext } from "@/lib/tasks/drive-actions";
 export const metadata = { title: "Profile settings" };
 export const dynamic = "force-dynamic";
 
-export default async function ProfileSettingsPage({ searchParams }: { searchParams: Promise<{ drive?: string }> }) {
+export default async function ProfileSettingsPage({ searchParams }: { searchParams: Promise<{ drive?: string; section?: string }> }) {
   const { user } = await requireUser();
   const [autoStartTimer, prefs, rules, drive, params] = await Promise.all([isAutoStartEnabled(user.id), getEmailPreferences(user.id), listEmailTaskRulesForUser(user.id), getDriveAttachContext(), searchParams]);
   const choices = await ssoChoices();
@@ -55,7 +55,12 @@ export default async function ProfileSettingsPage({ searchParams }: { searchPara
         <p className="text-sm font-medium">Guidance</p>
         <GuidanceToggle defaultEnabled={guidanceEnabled} />
       </div>
-      <SectionDisclosure id="email-assistant" title="Email assistant preferences" description="Task suggestions, learning, and approved personal rules">
+      <SectionDisclosure
+        contentId="email-assistant"
+        title="Email assistant preferences"
+        description="Task suggestions, learning, and approved personal rules"
+        defaultOpen={params.section === "email-assistant"}
+      >
         <EmailTaskPreferences suggestionsEnabled={prefs.emailTaskSuggestionsEnabled} learningEnabled={prefs.emailTaskLearningEnabled} />
         <EmailTaskLearningRules rules={rules.filter(rule => rule.status === "approved")} />
       </SectionDisclosure>

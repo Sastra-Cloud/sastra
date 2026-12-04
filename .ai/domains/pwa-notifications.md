@@ -24,6 +24,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/pwa/push-nudge.tsx`
 - `components/pwa/pwa-provider.tsx`
 - `components/pwa/service-worker-register.tsx`
+- `components/pwa/window-titlebar.tsx`
 - `lib/db/schema/notifications.ts`
 - `lib/db/schema/presence.ts`
 - `lib/notifications/actions.ts`
@@ -56,6 +57,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/push/setup-state.ts`
 - `lib/push/subscription.test.ts`
 - `lib/push/subscription.ts`
+- `lib/pwa/app-viewport.ts`
 - `lib/pwa/apple-startup-images.ts`
 - `lib/pwa/client-update.test.ts`
 - `lib/pwa/client-update.ts`

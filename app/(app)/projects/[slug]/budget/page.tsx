@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
 
 import { requireUser } from "@/lib/auth/guards";
-import { can } from "@/lib/auth/policy";
+import { can, isSuperAdminRole } from "@/lib/auth/policy";
 import { db } from "@/lib/db";
 import {
   projects,
@@ -29,6 +29,9 @@ import {
   listRoyaltyPayments,
 } from "@/lib/budget/queries";
 import { partnerQuotePrices } from "@/lib/budget/print-options";
+import { getMainShippingPrintSource, shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
+import { shippingForQuote } from "@/lib/print/quote-shipping";
+import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
 import { listLicenseFeePayments } from "@/lib/rights/queries";
 import { getProjectAiSpend } from "@/lib/ai/usage-queries";
 import { getBudgetReconciliation } from "@/lib/budget/reconcile";
@@ -60,6 +63,7 @@ import { listPartnersWithContacts } from "@/lib/partners/queries";
 import { resolveAgreementFundingPartner } from "@/lib/budget/funding-partner";
 import { FundingPartnerNotice } from "@/components/budget/funding-partner-notice";
 import { FundingReceipts } from "@/components/budget/funding-receipts";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 import { donationMouLinkOptions } from "@/lib/donations/mou-link";
 import { MouPayments } from "@/components/budget/mou-payments";
 import { BudgetLineInvoice } from "@/components/budget/budget-line-invoice";
@@ -76,6 +80,7 @@ import {
 import { BudgetApprovalPanel } from "@/components/budget/budget-approval-panel";
 import { BudgetAttentionSummary } from "@/components/budget/budget-attention-summary";
 import { StepList } from "@/components/guidance/step-list";
+import { listGuidanceDismissals } from "@/lib/guidance/queries";
 import { buildBudgetSteps } from "@/lib/budget/steps";
 import { WalkMeThrough } from "@/components/guidance/walk-me-through";
 import {
@@ -95,6 +100,9 @@ import { listDonationFundingReceiptLinks } from "@/lib/donations/queries";
 import { getProjectFundingOverview } from "@/lib/projects/funding-overview-queries";
 import { ProjectFundingOverview } from "@/components/projects/project-funding-overview";
 import { isOutgoingPaymentTerms } from "@/lib/budget/payment-percentage";
+import { ProjectBookSeries, ProjectSeriesTransfers } from "@/components/book-series/project-book-series";
+import { getProjectSeriesMembership, listProjectSeriesTransfers, listSeriesChoices } from "@/lib/book-series/queries";
+import { isBookProjectKind } from "@/lib/projects/print-funding";
 
 export const metadata = { title: "Budget" };
 export const dynamic = "force-dynamic";
@@ -116,6 +124,9 @@ export default async function ProjectBudgetPage({
   const role = session.user.role as string;
   const allHistory = query.run === "all";
   const canEdit = can(role, "budget.edit") && !allHistory;
+  const guidanceDismissals = canEdit && session.user.guidanceLevel !== "off"
+    ? listGuidanceDismissals(session.user.id).catch(() => undefined)
+    : undefined;
   const printRuns = await listPrintRuns(project.id);
   // Only reprints get a run-scoped budget; a first-print run's funding lives in
   // the project total, so it is never offered as a separate scope (which would
@@ -139,7 +150,9 @@ export default async function ProjectBudgetPage({
         : activeReprint;
   const selectedRunId = selectedRun?.id;
   const scoped = Boolean(selectedRunId);
-  const fundingOverviewPromise = canEdit && !scoped ? getProjectFundingOverview(project.id) : Promise.resolve(null);
+  const seriesTransfersPromise = scoped ? Promise.resolve([]) : listProjectSeriesTransfers(project.id);
+  const seriesMembershipPromise = canEdit && !scoped && isBookProjectKind(project.kind) ? getProjectSeriesMembership(project.id) : Promise.resolve(null);
+  const fundingOverviewPromise = canEdit && !scoped ? getProjectFundingOverview(project.id, seriesTransfersPromise) : Promise.resolve(null);
   const emailDrafts = canEdit
     ? await listEmailDraftsForProject(session.user.id, project.id)
     : [];
@@ -163,20 +176,38 @@ export default async function ProjectBudgetPage({
       ])
     : [null, null, []];
 
-  const [{ settings, items, presentation }, projectPrintSettings, printCandidates] =
+  const canEstimateShipping = canEdit && isBookProjectKind(project.kind);
+  const [{ settings, items, presentation }, projectPrintSettings, printCandidates, printerQuotes, mainShippingSource] =
     await Promise.all([
       getBudgetData(project.id, selectedRunId, allHistory),
       getOrCreatePrintSettings(project.id),
       canEdit && project.kind !== "podcast" ? getPartnerPrintCandidates(project.id, selectedRunId) : Promise.resolve([]),
+      selectedRunId ? listPrintQuotes(project.id) : [],
+      canEstimateShipping && !selectedRunId ? getMainShippingPrintSource(project.id) : null,
     ]);
   const partnerQuotations = canEdit ? await listPartnerQuotations(project.id, selectedRunId) : [];
   const partnerApprovalStates = canEdit ? await Promise.all(partnerQuotations.map(async quote => ({ id: quote.id, state: await getBudgetApprovalState(project.id, selectedRunId, quote.id) }))) : [];
   const acceptedPrintQuote = selectedRunId
-    ? (await listPrintQuotes(project.id)).find(
-        (quote) =>
-          quote.runId === selectedRunId && quote.reviewStatus === "accepted"
+    ? printerQuotes.find(
+        (quote) => quote.runId === selectedRunId && quote.reviewStatus === "accepted"
       ) ?? null
     : null;
+  const shippingSource = canEstimateShipping && selectedRun
+    ? { run: selectedRun, quote: acceptedPrintQuote }
+    : mainShippingSource;
+  const shippingRates = shippingRatesFromWorkspace(workspaceSettings);
+  const selectedTier = mainShippingSource?.quote;
+  const useQuoteShipping = (selectedTier?.reviewStatus === "estimated" && shippingForQuote(selectedTier)) ||
+    (mainShippingSource?.hasPlanningQuotes && (!selectedTier || selectedTier.reviewStatus === "estimated"));
+  const shippingEstimate = shippingSource && !useQuoteShipping ? {
+    specs: shippingSpecsFromPrint(
+      projectPrintSettings,
+      { ...settings, languageExpansionFactor: projectPrintSettings.languageExpansionFactor },
+      shippingSource.run,
+      shippingSource.quote,
+    ),
+    rates: shippingRates,
+  } : null;
   const acceptedPrintQuoteTotal = acceptedPrintQuote
     ? getPrintQuoteTotal(acceptedPrintQuote)?.totalCost ?? null
     : null;
@@ -265,7 +296,10 @@ export default async function ProjectBudgetPage({
           .from(files)
           .where(inArray(files.id, invoiceFileIds))
       : [];
-  const invoiceFileById = new Map(invoiceFiles.map((file) => [file.id, file]));
+  const invoiceFileById = new Map(invoiceFiles.map((file) => {
+    const invoice = invoices.find((item) => !item.sourceFileId && item.renderedFileId === file.id);
+    return [file.id, invoice ? { ...file, originalName: generatedDocumentFilename(invoice.issuerSnapshot, `invoice-${invoice.invoiceNumber}`, "pdf") } : file];
+  }));
   // Podcast projects gate their second MoU tranche on published episodes.
   const isPodcast = project.kind === "podcast";
   const episodeMilestone = isPodcast ? PAYMENT_EPISODE_MILESTONE : null;
@@ -274,7 +308,10 @@ export default async function ProjectBudgetPage({
     : 0;
 
   const totalReceived = receipts.reduce((s, r) => s + Number(r.amount), 0);
-  const fundingOverview = await fundingOverviewPromise;
+  const [fundingOverview, seriesTransfers, seriesMembership] = await Promise.all([fundingOverviewPromise, seriesTransfersPromise, seriesMembershipPromise]);
+  const showSeries = canEdit && !scoped && isBookProjectKind(project.kind) && project.status !== "cancelled";
+  const seriesChoices = showSeries && !seriesMembership ? await listSeriesChoices() : [];
+  const seriesFunding = seriesTransfers.filter(transfer => transfer.currency === settings.currency).reduce((sum, transfer) => sum + toCents(transfer.net), 0) / 100;
   const totalAvailable = receipts.reduce(
     (sum, receipt) =>
       sum +
@@ -283,7 +320,7 @@ export default async function ProjectBudgetPage({
           receipt.expectedNetAmount ??
           receipt.amount
       ),
-    0
+    seriesFunding
   );
   const mouLinkedReceiptIds = new Set(
     payments
@@ -306,7 +343,7 @@ export default async function ProjectBudgetPage({
     ...mouLinkedReceiptIds,
     ...donationLinkedReceiptIds,
   ]);
-  const receivedContributions = receivedContributionsTotal(receipts, payments);
+  const receivedContributions = receivedContributionsTotal(receipts, payments) + seriesFunding;
   const scheduledFunding = payments.filter(payment => !isOutgoingPaymentTerms(payment.notes)).reduce(
     (sum, payment) => sum + Number(payment.amount),
     0
@@ -457,10 +494,14 @@ export default async function ProjectBudgetPage({
   const reconciliationIssueCount = reconciliation
     ? reconciliation.mismatches.length + (offQuotationCents > 0 ? 1 : 0)
     : 0;
-  const pendingApprovalCount =
-    approvalState?.active?.assignments.filter(
-      (assignment) => assignment.decision !== "approved"
-    ).length ?? 0;
+  // A round released by a super admin has nothing left to wait for.
+  const waitingApprovers = (
+    round: { status: string; assignments: { decision: string }[] } | null | undefined
+  ) =>
+    round && round.status !== "approved"
+      ? round.assignments.filter((assignment) => assignment.decision !== "approved").length
+      : 0;
+  const pendingApprovalCount = waitingApprovers(approvalState?.active);
   const committedTotal = committedFundingTotal(items.reduce((sum, item) => sum + Number(item.amountSecured), 0), promisedFunding, receivedContributions);
   const attentionSummary = buildBudgetAttentionSummary({
     currency: settings.currency,
@@ -541,23 +582,29 @@ export default async function ProjectBudgetPage({
           waitingCount: fundingAttention.waitingCount,
           oldestWaitingDays: fundingAttention.oldestWaitingDays,
           agreedWithoutPaymentsCount: fundingAttention.agreedWithoutPaymentsCount,
-          hasFunding: payments.length > 0 || receipts.length > 0,
+          hasFunding: payments.length > 0 || receipts.length > 0 || seriesTransfers.length > 0,
           printHref: `/projects/${slug}/print`,
         })
       : null;
-  const budgetIsEmpty = items.every((item) => item.category === "print_ship");
+  const budgetIsEmpty = items.every((item) => item.category === "print_ship" || item.category === "shipping_handling");
   const printEstimate =
     canEdit && !scoped && !allHistory && project.kind !== "podcast" ? (
-      <PrintEstimateSection projectId={project.id} userId={session.user.id} />
+      <PrintEstimateSection
+        projectId={project.id}
+        userId={session.user.id}
+        shippingRates={canEstimateShipping ? shippingRates : undefined}
+        hasWorkingShipping={items.some(item => item.category === "shipping_handling" && Number(item.amount) > 0)}
+      />
     ) : null;
   const budgetSections = [
     { id: "planning", label: "Quotation" },
-    ...(canEdit ? [{ id: "partner-proposals", label: "Partners & proposals", attentionCount: partnerApprovalStates.reduce((sum, { state }) => sum + (state.active?.assignments.filter(a => a.decision !== "approved").length ?? 0), 0) + fundingAttention.agreedWithoutPaymentsCount }] : []),
+    ...(canEdit ? [{ id: "partner-proposals", label: "Partners & proposals", attentionCount: partnerApprovalStates.reduce((sum, { state }) => sum + waitingApprovers(state.active), 0) + fundingAttention.agreedWithoutPaymentsCount }] : []),
     ...(!allHistory ? [{ id: "decisions", label: "Approvals", attentionCount: pendingApprovalCount }] : []),
     { id: "cash-reconciliation", label: "Cash flow", attentionCount: overdueReceivables.length + reconciliationIssueCount },
     { id: "agreements-fees", label: "Payments" },
     { id: "operations-notes", label: "Notes" },
   ];
+  const dismissedKeys = budgetSteps ? await guidanceDismissals : undefined;
 
   return (
     <div className="space-y-5">
@@ -578,6 +625,7 @@ export default async function ProjectBudgetPage({
       {budgetSteps ? (
         <StepList
           guidanceKey="budget-whats-next"
+          initialDismissed={dismissedKeys?.includes("budget-whats-next")}
           className="col-span-2"
           collapsedClassName="col-span-1 col-start-2 row-start-1"
           title="Budget steps"
@@ -603,6 +651,7 @@ export default async function ProjectBudgetPage({
       {fundingOverview ? <ProjectFundingOverview funding={fundingOverview} slug={slug} view="summary" title="Funding summary" id="budget-funding" quotation={{ totalCents: Math.round(partnerQuoteTotal * 100), currency: settings.currency }} /> : <dl className="flex flex-wrap gap-x-8 gap-y-3 rounded-xl border bg-card px-4 py-3" aria-label="Budget summary">
         {[{ label: presentation?.mode === "itemized" && presentation.printOptions.length ? "Partner quotation from" : "Partner quotation", value: partnerQuoteTotal }, { label: "Committed funding", value: committedTotal }, { label: "Funding gap", value: Math.max(0, partnerQuoteTotal - committedTotal) }].map(item => <div key={item.label}><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="text-base font-semibold tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: settings.currency }).format(item.value)}</dd></div>)}
       </dl>}
+      {showSeries ? <ProjectBookSeries project={project} membership={seriesMembership} choices={seriesChoices} /> : null}
       <BudgetAttentionSummary summary={displayedAttentionSummary} />
       <BudgetTabs sections={budgetSections}>
 
@@ -630,6 +679,7 @@ export default async function ProjectBudgetPage({
           totalAvailable={totalAvailable}
           aggregateReadOnly={allHistory}
           printCandidates={printCandidates}
+          shippingEstimate={shippingEstimate}
           presentation={
             presentation
               ? {
@@ -714,6 +764,7 @@ export default async function ProjectBudgetPage({
             projectId={project.id}
             printRunId={selectedRunId ?? null}
             canManage={canEdit}
+            canOverride={canEdit && isSuperAdminRole(role)}
             currentUserId={session.user.id}
             todayIso={todayIso}
             defaultDueDate={defaultApprovalDue.toISOString().slice(0, 10)}
@@ -726,6 +777,8 @@ export default async function ProjectBudgetPage({
                       approvalState.active.approvedAt?.toISOString() ?? null,
                     supersededAt:
                       approvalState.active.supersededAt?.toISOString() ?? null,
+                    overriddenAt:
+                      approvalState.active.overriddenAt?.toISOString() ?? null,
                     createdAt: approvalState.active.createdAt.toISOString(),
                     assignments: approvalState.active.assignments.map(
                       (assignment) => ({
@@ -741,6 +794,7 @@ export default async function ProjectBudgetPage({
                 ...round,
                 approvedAt: round.approvedAt?.toISOString() ?? null,
                 supersededAt: round.supersededAt?.toISOString() ?? null,
+                overriddenAt: round.overriddenAt?.toISOString() ?? null,
                 createdAt: round.createdAt.toISOString(),
                 assignments: round.assignments.map((assignment) => ({
                   ...assignment,
@@ -775,6 +829,7 @@ export default async function ProjectBudgetPage({
           }))}
         />
         <PartnerQuotationsPanel
+          organizationName={workspaceSettings.orgName?.trim() || workspaceSettings.legalName}
           projectId={project.id}
           projectSlug={slug}
           printRunId={selectedRunId ?? null}
@@ -787,6 +842,7 @@ export default async function ProjectBudgetPage({
             presentation?.mode === "itemized" ? (presentation.printOptions ?? []) : []
           }
           approvalContext={{
+            canOverride: isSuperAdminRole(role),
             currentUserId: session.user.id,
             eligibleApprovers,
             todayIso,
@@ -802,6 +858,7 @@ export default async function ProjectBudgetPage({
                       ...state.active,
                       approvedAt: state.active.approvedAt?.toISOString() ?? null,
                       supersededAt: state.active.supersededAt?.toISOString() ?? null,
+                      overriddenAt: state.active.overriddenAt?.toISOString() ?? null,
                       createdAt: state.active.createdAt.toISOString(),
                       assignments: state.active.assignments.map((a) => ({
                         ...a,
@@ -813,6 +870,7 @@ export default async function ProjectBudgetPage({
                   ...round,
                   approvedAt: round.approvedAt?.toISOString() ?? null,
                   supersededAt: round.supersededAt?.toISOString() ?? null,
+                  overriddenAt: round.overriddenAt?.toISOString() ?? null,
                   createdAt: round.createdAt.toISOString(),
                   assignments: round.assignments.map((a) => ({
                     ...a,
@@ -847,6 +905,7 @@ export default async function ProjectBudgetPage({
         />
         {partnerQuotations.length === 0 || proposals.some(p => !p.partnerQuotationId) ? <details className="rounded-xl border p-4"><summary className="cursor-pointer text-sm font-medium">Original full-project proposal and history</summary><p className="my-3 text-sm text-muted-foreground">Uses the default partner in Quotation settings and the full project quotation.</p>
           <ProposalPanel
+            organizationName={workspaceSettings.orgName?.trim() || workspaceSettings.legalName}
             projectId={project.id}
             projectSlug={slug}
             printRunId={selectedRunId ?? null}
@@ -901,6 +960,7 @@ export default async function ProjectBudgetPage({
             currency={settings.currency}
           />
         ) : null}
+        <ProjectSeriesTransfers transfers={seriesTransfers} canOpenSeries={can(role, "budget.edit")} />
         <FundingReceipts
           projectId={project.id}
           printRunId={selectedRunId ?? null}
@@ -992,6 +1052,19 @@ export default async function ProjectBudgetPage({
           currency={settings.currency}
           canEdit={canEdit}
           assignees={assignees}
+          receivedFunding={can(role, "donations.manage") && !allHistory ? receipts.flatMap((receipt) => {
+            const link = donationMouLinksByReceipt.get(receipt.id);
+            return link ? [{
+              receiptId: receipt.id,
+              allocationId: link.allocationId,
+              amount: receipt.amount,
+              currency: receipt.currency,
+              receivedDate: receipt.receivedDate,
+              source: receipt.source,
+              availableAmount: receipt.actualNetAmount ?? receipt.expectedNetAmount ?? receipt.amount,
+              paymentIds: link.options.map((option) => option.paymentId),
+            }] : [];
+          }) : []}
           projectStatus={project.status}
           publishedEpisodeCount={publishedEpisodes}
           episodeMilestone={episodeMilestone}

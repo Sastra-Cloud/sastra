@@ -14,7 +14,7 @@ vi.mock("@/lib/workspace/queries", () => ({ getWorkspaceSettings: async () => ({
   sourceLanguage: "workspace source", targetLanguage: "workspace target", defaultCurrency: "USD", wordsPerPage: 250,
   defaultFundingDeductionBps: 500, languageExpansionFactor: "2.00", rateTranslation: "0.02", rateProofreading: "0.01",
   rateEditing: "0.02", rateCoverDesign: "100", rateTypesetting: "2", rateProjectManagement: "100",
-  ratePrintShip: "500", rateAudiobook: "0.02", rateVideoSeries: "0.02", trimWidthIn: "6", trimHeightIn: "9", defaultCcEmails: [],
+  rateShippingPerCbm: "189", shippingHandlingFee: "40", ratePrintShip: "500", rateAudiobook: "0.02", rateVideoSeries: "0.02", trimWidthIn: "6", trimHeightIn: "9", defaultCcEmails: [],
 }) }));
 vi.mock("@/lib/db", () => ({ db: { transaction: mocks.transaction } }));
 import { createProposalBudget } from "./proposal-actions";
@@ -80,4 +80,19 @@ it("rejects unauthorized creators before any transaction", async () => {
   mocks.auth.mockRejectedValue(new Error("Forbidden"));
   await expect(createProposalBudget(input)).rejects.toThrow("Forbidden");
   expect(mocks.transaction).not.toHaveBeenCalled();
+});
+
+
+it("saves a reviewed shipping estimate as one partner-visible cost and rejects a stale estimate before creating the project", async () => {
+  const shippingEstimate = {
+    specs: { widthMm: 0, heightMm: 0, textPages: 0, copies: 0, textPaper: "", coverPaper: "", binding: "", packedCbm: 1.25 },
+    expectedTotalCents: 27625,
+  };
+  const withShipping = { ...input, currency: "USD", shippingEstimate };
+  expect(await createProposalBudget({ ...withShipping, shippingEstimate: { ...shippingEstimate, expectedTotalCents: 27626 } })).toHaveProperty("error");
+  expect(mocks.committed).toEqual([]);
+  expect(await createProposalBudget(withShipping)).toHaveProperty("projectId");
+  expect(mocks.committed.find(row => row.table === "budget_items")?.values).toContainEqual(expect.objectContaining({
+    category: "shipping_handling", quantity: "1", currency: "USD", amount: "276.25", isAutoQuantity: false,
+  }));
 });

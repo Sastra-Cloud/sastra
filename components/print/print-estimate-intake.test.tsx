@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 
+import "@/test/ui-sdk-dom";
+import { Collapsible, CollapsiblePanel } from "@/components/ui/collapsible";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -23,7 +25,13 @@ afterEach(async () => { await act(() => root.unmount()); container.remove(); vi.
 it("shows real progress, prevents duplicate reads, and preserves pasted input through failure and closing", async () => {
   let finish!: (result: unknown) => void;
   m.read.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const render = (open: boolean) => root.render(<PrintEstimateIntake id="intake" open={open} projectId="project" contacts={[]} onSaved={m.saved} />);
+  const render = (open: boolean) => root.render(
+    <Collapsible open={open}>
+      <CollapsiblePanel keepMounted>
+        <PrintEstimateIntake projectId="project" contacts={[]} onSaved={m.saved} />
+      </CollapsiblePanel>
+    </Collapsible>
+  );
   await act(() => render(true));
   const text = container.querySelector("textarea")!;
   await act(() => {

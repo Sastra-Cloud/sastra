@@ -79,7 +79,8 @@ export async function createGuidedBudget(
           and(
             eq(budgetItems.projectId, projectId),
             isNull(budgetItems.printRunId),
-            ne(budgetItems.category, "print_ship")
+            ne(budgetItems.category, "print_ship"),
+            ne(budgetItems.category, "shipping_handling")
           )
         )
         .limit(1);

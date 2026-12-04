@@ -3,6 +3,8 @@ import { ChevronLeft } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
+import { inToMm } from "@/lib/print/estimate";
 import { ContentColumn, PageShell } from "@/components/cockpit";
 import { ProposalBudgetBuilder } from "@/components/budget/proposal-budget-builder";
 
@@ -24,6 +26,10 @@ export default async function NewProposalBudgetPage() {
       rateTranslation: workspace.rateTranslation, rateProofreading: workspace.rateProofreading, rateEditing: workspace.rateEditing,
       rateCoverDesign: workspace.rateCoverDesign, rateTypesetting: workspace.rateTypesetting, rateProjectManagement: workspace.rateProjectManagement,
       ratePrintShip: workspace.ratePrintShip, rateAudiobook: workspace.rateAudiobook, rateVideoSeries: workspace.rateVideoSeries,
+    }} shippingDefaults={{
+      rates: shippingRatesFromWorkspace(workspace),
+      widthMm: Number(inToMm(Number(workspace.trimWidthIn)).toFixed(2)),
+      heightMm: Number(inToMm(Number(workspace.trimHeightIn)).toFixed(2)),
     }} /></ContentColumn>
   </PageShell>;
 }

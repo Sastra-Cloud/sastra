@@ -104,7 +104,6 @@ function NavItem({
       eager={["/dashboard", "/tasks", "/projects", "/chat", "/standups"].includes(item.href)}
       onNavigate={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={accessibleLabel}
       aria-label={accessibleLabel}
       className={cn(
         "group relative flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium outline-none transition-[color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 active:scale-[0.96]",

@@ -22,6 +22,9 @@ import {
   user,
   userGuidanceDismissals,
   workspaceSettings,
+  wikiSubjects,
+  wikiPages,
+  wikiMedia,
 } from "../../lib/db/schema";
 
 function required(name: string) {
@@ -171,9 +174,33 @@ async function main() {
     await seedMessages(general.id, 120);
     await seedMessages(projectChannel.id, 60);
 
+    const [wikiSubject] = await db.insert(wikiSubjects).values({
+      title: "Browser tutorials", slug: "browser-tutorials", createdBy: admin.id,
+    }).returning();
+    const wiki: Record<string, { path: string; fileId: string; videoId: string }> = {};
+    for (const engine of ["chromium-desktop", "chromium-phone", "webkit-phone"]) {
+      const videoId = randomUUID();
+      const fileId = randomUUID();
+      const [wikiPage] = await db.insert(wikiPages).values({
+        subjectId: wikiSubject.id, slug: engine, draftTitle: `Tutorial ${engine}`,
+        createdBy: admin.id, updatedBy: admin.id,
+        draftContent: { type: "doc", content: [
+          { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Overview" }] },
+          { type: "wikiVideo", attrs: { mediaId: videoId, caption: "Preview" } },
+          { type: "paragraph" },
+        ] },
+      }).returning();
+      await db.insert(wikiMedia).values([
+        { id: videoId, pageId: wikiPage.id, kind: "video", status: "ready", captionStatus: "not_needed", createdBy: admin.id },
+        { id: fileId, pageId: wikiPage.id, kind: "file", status: "ready", originalName: "notes.txt", mimeType: "text/plain", createdBy: admin.id },
+      ]);
+      wiki[engine] = { path: `/wiki/browser-tutorials/${engine}`, fileId, videoId };
+    }
+
     writeFileSync(
       join(state, "fixtures.json"),
       JSON.stringify({
+        wiki,
         projectSlug: "browser-test-book",
         generalChannelId: general.id,
         projectChannelId: projectChannel.id,

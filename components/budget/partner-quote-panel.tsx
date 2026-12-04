@@ -24,16 +24,16 @@ import {
   expectedNetCents,
   grossTargetCents,
   lineAmountCents,
-  partnerQuoteTotalCents,
   suggestPartnerRates,
 } from "@/lib/budget/compute";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
+import { fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, printOptionCostCents, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
 import { PartnerPrintOptions } from "./partner-print-options";
 
 type LineDraft = Partial<Pick<PartnerLine, "partnerLabel" | "partnerUnitPrice">>;
@@ -115,13 +115,10 @@ export function PartnerQuotePanel({
 
   const printOptions = presentation?.mode === "itemized" ? presentation.printOptions ?? [] : [];
   const baseItems = partnerBaseItems(items, printOptions);
-  const printingBaseItems = items.filter((item) => item.category !== "print_ship");
   // Lines whose public rate "Apply fee coverage" may change.
   const adjustIds = baseItems
     .filter((item) => item.partnerVisible && selected.has(item.id) && Number(item.amount) > 0)
     .map((item) => item.id);
-  const printingBaseCents = partnerQuoteTotalCents(printingBaseItems);
-  const internalPrintingBaseCents = printingBaseItems.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
   const internalCents = baseItems.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
   const { baseCents: itemizedCents, minimumCents, maximumCents } = partnerQuotePrices(items, printOptions);
   const perCopyCents =
@@ -139,7 +136,7 @@ export function PartnerQuotePanel({
   );
   const reserveCents = targetCents - internalCents;
   const coverageCents = printOptions.length
-    ? Math.min(...printOptions.map((option) => expectedNetCents(itemizedCents + option.partnerAmountCents, presentation?.deductionBps ?? 0) - internalCents - option.printingCostCents))
+    ? Math.min(...printOptions.map((option) => expectedNetCents(itemizedCents + option.partnerAmountCents, presentation?.deductionBps ?? 0) - internalCents - printOptionCostCents(option)))
     : expectedCents - internalCents;
   const presentationDirty = !sameValue(presentation, savedPresentation);
   const feePercent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format((presentation?.deductionBps ?? 0) / 100);
@@ -548,15 +545,14 @@ export function PartnerQuotePanel({
                       !item.partnerVisible && "bg-muted/25 text-muted-foreground"
                     )}
                   >
-                    <label className="inline-flex min-h-9 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
+                    <label className="inline-flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11">
+                      <Checkbox
                         aria-label={`Show ${item.label} in partner quote`}
                         checked={item.partnerVisible}
                         disabled={!canEdit || pending || linePending}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           updateLine(item.id, {
-                            partnerVisible: event.target.checked,
+                            partnerVisible: checked,
                           })
                         }
                       />
@@ -606,13 +602,12 @@ export function PartnerQuotePanel({
                     />
                     <div className="flex items-center justify-between gap-2 text-sm md:justify-end">
                       {canEdit && item.partnerVisible ? (
-                        <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <input
-                            type="checkbox"
+                        <label className="inline-flex items-center gap-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
+                          <Checkbox
                             checked={selected.has(item.id)}
-                            onChange={(event) => {
+                            onCheckedChange={(checked) => {
                               const next = new Set(selected);
-                              if (event.target.checked) next.add(item.id);
+                              if (checked) next.add(item.id);
                               else next.delete(item.id);
                               setSelected(next);
                             }}
@@ -635,7 +630,7 @@ export function PartnerQuotePanel({
 
         {presentation.mode === "itemized" && (canEdit || printOptions.length > 0) ? <PartnerPrintOptions
           options={printOptions} candidates={printCandidates} currency={currency}
-          baseCents={printingBaseCents} internalBaseCents={internalPrintingBaseCents} deductionBps={presentation.deductionBps}
+          items={items} deductionBps={presentation.deductionBps}
           disabled={saving} canEdit={canEdit} onChange={(options) => patchPresentation({ printOptions: options })}
         /> : null}
 
@@ -658,7 +653,7 @@ export function PartnerQuotePanel({
               <span>
                 {printOptions.length ? coverageCents < 0
                   ? `At least one quantity is short after the ${feePercent}% organization donation fee.`
-                  : `Every included quantity covers its printing and shared project costs after the ${feePercent}% organization donation fee.`
+                  : `Every included quantity covers its costs after the ${feePercent}% organization donation fee.`
                   : <>Partner quote {money(quoteCents, currency)} → expected available {money(expectedCents, currency)} → internal costs {money(internalCents, currency)}.
                     {coverageCents < 0 ? ` Short by ${money(Math.abs(coverageCents), currency)}.` : ` Covers costs by ${money(coverageCents, currency)}.`}</>}
               </span>

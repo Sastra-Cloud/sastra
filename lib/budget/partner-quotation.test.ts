@@ -6,7 +6,7 @@ const fixture = vi.hoisted(() => ({
   data: {} as { settings: BudgetSettings; items: BudgetLine[]; presentation: BudgetPresentation },
 }));
 vi.mock("./queries", () => ({ getBudgetData: async () => fixture.data }));
-vi.mock("@/lib/workspace/queries", () => ({ getWorkspaceSettings: async () => ({ orgName: "Example organization" }), getWorkspaceLogoFile: async () => null }));
+vi.mock("@/lib/workspace/queries", () => ({ getWorkspaceSettings: async () => ({ orgName: "Example organization" }), getDocumentLogoFile: async () => null }));
 vi.mock("@/lib/r2", () => ({ getObjectBuffer: vi.fn() }));
 import { buildPartnerQuotationBuffer } from "./quotation-file";
 

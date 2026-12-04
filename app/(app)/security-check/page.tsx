@@ -34,7 +34,8 @@ export default async function SecurityCheckPage({
   const next = safeNext((await searchParams).next);
 
   return (
-    <ContentColumn className="flex min-h-[70dvh] items-center">
+    // Position the card independently of the height of the current verification step.
+    <ContentColumn className="min-h-[70dvh] pt-[max(0px,calc(35dvh_-_12.5rem))]">
       <Card className="w-full">
         <CardHeader className="space-y-3 text-center">
           <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">

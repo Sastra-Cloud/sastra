@@ -13,6 +13,7 @@ import {
   ASSISTANT_OPEN_EVENT,
   ASSISTANT_TIP_KEY,
   showAssistantTip,
+  hasAssistantLauncher,
   type AssistantOpenDetail,
 } from "@/lib/assistant/launcher";
 import { useGuidance } from "@/components/guidance/guidance-provider";
@@ -101,7 +102,6 @@ export function FloatingAssistant({
   const { dismiss } = guidance;
 
   const projectSlug = projectSlugFromPath(pathname);
-  const isChatConversation = /^\/chat\/[^/]+$/.test(pathname) || /^\/projects\/[^/]+\/chat$/.test(pathname);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshId.current;
@@ -167,8 +167,8 @@ export function FloatingAssistant({
 
   return (
     <>
-      {!open && !isChatConversation ? (
-        <div data-assistant-launcher className="fixed right-5 bottom-5 z-40 flex flex-col items-end gap-3">
+      {!open && hasAssistantLauncher(pathname) ? (
+        <div data-assistant-launcher className="fixed right-5 bottom-5 z-40 hidden flex-col items-end gap-3 lg:flex">
           {showTip && tipReady ? (
             <aside
               data-assistant-tip
@@ -219,7 +219,7 @@ export function FloatingAssistant({
             onClick={() => handleOpenChange(true)}
             onPointerEnter={warmAssistant}
             onFocus={warmAssistant}
-            className="size-12 rounded-full shadow-lg transition-[background-color,scale] hover:scale-105 active:scale-95"
+            className="size-12 rounded-full shadow-lg transition-[background-color,scale] active:scale-95"
           >
             <Sparkles className="size-5" />
           </Button>

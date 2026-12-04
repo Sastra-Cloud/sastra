@@ -16,6 +16,12 @@ import { getPrintQuoteTotal } from "./quote-economics";
 import { logActivity } from "@/lib/activity/log";
 import { seedDefaultBudget } from "@/lib/budget/actions";
 import { getOrCreateBudgetSettings } from "@/lib/budget/queries";
+import { shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
+import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
+import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { isBookProjectKind } from "@/lib/projects/print-funding";
+import { getBudgetPageBasis } from "./queries";
+import { quoteShippingDraftSchema, quoteShippingPreview, shippingForQuote, type QuoteShippingDraft } from "./quote-shipping";
 
 /**
  * Where a quote goes when it stops being the budget estimate. A print-run quote
@@ -55,8 +61,10 @@ async function recordEstimateChange(input: {
   projectId: string;
   quoteId: string;
   summary: string;
+  refreshShipping?: boolean;
 }) {
-  await syncPrintEstimateToBudget(input.projectId);
+  if (input.refreshShipping) await syncPrintEstimateToBudget(input.projectId, input.quoteId);
+  else await syncPrintEstimateToBudget(input.projectId);
   await logActivity({
     actorId: input.actorId,
     projectId: input.projectId,
@@ -76,6 +84,50 @@ async function recordEstimateChange(input: {
   }
 }
 
+async function reviewTierShipping(
+  quote: typeof printQuotes.$inferSelect,
+  run: typeof printRuns.$inferSelect,
+  input: QuoteShippingDraft,
+) {
+  const [workspace, basis] = await Promise.all([
+    getWorkspaceSettings(),
+    getBudgetPageBasis(quote.projectId),
+  ]);
+  const specs = shippingSpecsFromPrint(run, { ...basis, languageExpansionFactor: run.languageExpansionFactor }, run, quote);
+  const preview = quoteShippingPreview(input, specs, quote.currency, shippingRatesFromWorkspace(workspace));
+  return preview && preview.amountCents === input.expectedCents ? preview : null;
+}
+
+/** Save the shipping for one quantity without selecting it for the working budget. */
+export async function savePrintEstimateShipping(
+  quoteId: string,
+  input: { quantityCps: number; currency: string; shipping: QuoteShippingDraft },
+): Promise<{ error?: string }> {
+  const { user } = await requireRole("manager");
+  const [quote] = await db.select().from(printQuotes).where(eq(printQuotes.id, quoteId)).limit(1);
+  const draft = quoteShippingDraftSchema.safeParse(input.shipping);
+  if (!quote || !draft.success) return { error: "Review the shipping details and try again." };
+  const result = await db.transaction(async tx => {
+    const [project] = await tx.select({ kind: projects.kind }).from(projects).where(eq(projects.id, quote.projectId)).for("update");
+    if (!project || !isBookProjectKind(project.kind)) return { error: "Shipping estimates are available for book projects." };
+    const [current] = await tx.select().from(printQuotes).where(eq(printQuotes.id, quoteId)).limit(1);
+    if (!current || current.quantityCps !== input.quantityCps || current.currency !== input.currency) {
+      return { error: "The printer quantity or currency changed. Refresh and review shipping again." };
+    }
+    const [run] = await tx.select().from(printRuns).where(eq(printRuns.id, current.runId)).limit(1);
+    if (!run || !canUseAsBudgetEstimate(run, current) || current.reviewStatus === "rejected") {
+      return { error: "This printer estimate is no longer available." };
+    }
+    const shippingEstimate = await reviewTierShipping(current, run, draft.data);
+    if (!shippingEstimate) return { error: "Shipping details changed. Refresh and review the amount again." };
+    await tx.update(printQuotes).set({ shippingEstimate }).where(eq(printQuotes.id, quoteId));
+    return {};
+  });
+  if (result.error) return result;
+  await recordEstimateChange({ actorId: user.id, projectId: quote.projectId, quoteId, refreshShipping: true, summary: "Reviewed shipping for a printer quantity" });
+  return {};
+}
+
 /** Review confirms an estimate only: no order, payable, or production specs. */
 export async function selectPrintEstimateQuote(
   quoteId: string,
@@ -83,31 +135,40 @@ export async function selectPrintEstimateQuote(
     quantityCps: number;
     totalAmount: number;
     currency: string;
+    shipping?: QuoteShippingDraft;
   },
 ): Promise<{ error?: string }> {
   const { user } = await requireRole("manager");
   const edits = input
     ? z
         .object({
-          quantityCps: z.number().int().positive(),
+          quantityCps: z.number().int().positive().max(2_147_483_647),
           totalAmount: z.number().positive().max(999999999999),
           currency: z.string().regex(/^[A-Z]{3}$/),
+          shipping: quoteShippingDraftSchema.optional(),
         })
-        .parse(input)
+        .safeParse(input)
     : null;
+  if (edits && !edits.success) return { error: "Review the quote and shipping details first." };
+  const reviewed = edits?.data;
   const result = await db.transaction(async (tx) => {
-    const [quote] = await tx
-      .select()
+    const [source] = await tx
+      .select({ projectId: printQuotes.projectId })
       .from(printQuotes)
       .where(eq(printQuotes.id, quoteId))
       .limit(1);
-    if (!quote) return { error: "Quote not found." };
+    if (!source) return { error: "Quote not found." };
     // Serialize choices across all requests for this project.
-    await tx
-      .select({ id: projects.id })
+    const [project] = await tx
+      .select({ kind: projects.kind })
       .from(projects)
-      .where(eq(projects.id, quote.projectId))
+      .where(eq(projects.id, source.projectId))
       .for("update");
+    if (reviewed?.shipping && (!project || !isBookProjectKind(project.kind))) {
+      return { error: "Shipping estimates are available for book projects." };
+    }
+    const [quote] = await tx.select().from(printQuotes).where(eq(printQuotes.id, quoteId)).limit(1);
+    if (!quote || quote.reviewStatus === "rejected") return { error: "This printer estimate is no longer available." };
     const [run] = await tx
       .select()
       .from(printRuns)
@@ -115,16 +176,23 @@ export async function selectPrintEstimateQuote(
       .limit(1);
     if (!run || !canUseAsBudgetEstimate(run, quote))
       return { error: "This quote cannot be used as a budget estimate." };
-    const settings = await getOrCreateBudgetSettings(quote.projectId);
-    if ((edits?.currency ?? quote.currency) !== settings.currency)
+    const settings = await getOrCreateBudgetSettings(quote.projectId, tx);
+    if ((reviewed?.currency ?? quote.currency) !== settings.currency)
       return {
         error: `Use the budget currency (${settings.currency}). Convert and review the estimate total before selecting it; Sastra does not convert currencies.`,
       };
-    if (!getPrintQuoteTotal(edits ? { ...quote, ...edits } : quote))
+    if (!getPrintQuoteTotal(reviewed ? { ...quote, ...reviewed } : quote))
       return {
         error:
           "Review and enter a positive quote total or per-copy price first.",
       };
+    const tier = {
+      ...quote,
+      quantityCps: reviewed?.quantityCps ?? quote.quantityCps,
+      currency: reviewed?.currency ?? quote.currency,
+    };
+    const shippingEstimate = reviewed?.shipping ? await reviewTierShipping(tier, run, reviewed.shipping) : shippingForQuote(tier);
+    if (reviewed?.shipping && !shippingEstimate) return { error: "Shipping details changed. Refresh and review the amount again." };
     const runs = await tx
       .select({ id: printRuns.id, kind: printRuns.kind })
       .from(printRuns)
@@ -165,11 +233,12 @@ export async function selectPrintEstimateQuote(
     await tx
       .update(printQuotes)
       .set({
-        ...(edits
+        ...(reviewed
           ? {
-              quantityCps: edits.quantityCps,
-              totalAmount: edits.totalAmount.toFixed(2),
-              currency: edits.currency,
+              quantityCps: reviewed.quantityCps,
+              totalAmount: reviewed.totalAmount.toFixed(2),
+              currency: reviewed.currency,
+              ...(reviewed.shipping || quote.shippingEstimate ? { shippingEstimate } : {}),
             }
           : {}),
         reviewStatus: "estimated",
@@ -177,7 +246,7 @@ export async function selectPrintEstimateQuote(
         updatedAt: new Date(),
       })
       .where(eq(printQuotes.id, quoteId));
-    return { projectId: quote.projectId };
+    return { projectId: quote.projectId, refreshShipping: Boolean(shippingEstimate) };
   });
   if ("error" in result) return result;
   await seedDefaultBudget(result.projectId);
@@ -185,6 +254,7 @@ export async function selectPrintEstimateQuote(
     actorId: user.id,
     projectId: result.projectId,
     quoteId,
+    refreshShipping: result.refreshShipping,
     summary: "Selected printer quote for budget estimate only",
   });
   return {};

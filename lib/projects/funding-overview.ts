@@ -11,6 +11,7 @@ export type FundingOverviewInput = {
   agreements: Array<{ id: string; name: string; allocationAmount: string; currency: string; counterparty?: string | null; reviewRequired?: boolean }>;
   allocations: Array<{ receiptId: string; groupId: string }>;
   donationReceiptIds: string[];
+  seriesTransfers?: { currency: string; net: string }[];
   /** Partners who answered a proposal with a donation of a known amount. */
   donationPromises?: Array<{ id: string; partnerName: string; agreedAmount: string; currency: string }>;
 };
@@ -18,7 +19,8 @@ export type ProjectFundingOverview = ReturnType<typeof buildProjectFundingOvervi
 
 /** A promise is never cash. Keep currencies separate and count each receipt once. */
 export function buildProjectFundingOverview(input: FundingOverviewInput) {
-  const currencies = new Set([...input.costs.map(row => row.currency), ...input.payments.map(row => row.currency), ...input.receipts.map(row => row.currency), ...input.agreements.map(row => row.currency), ...(input.donationPromises ?? []).map(row => row.currency)]);
+  const seriesTransfers = input.seriesTransfers ?? [];
+  const currencies = new Set([...input.costs.map(row => row.currency), ...input.payments.map(row => row.currency), ...input.receipts.map(row => row.currency), ...input.agreements.map(row => row.currency), ...(input.donationPromises ?? []).map(row => row.currency), ...seriesTransfers.map(row => row.currency)]);
   if (!currencies.size) currencies.add(input.currency);
   const byReceipt = new Map(input.receipts.map(receipt => [receipt.id, receipt]));
   const allocationGroup = new Map(input.allocations.map(row => [row.receiptId, row.groupId]));
@@ -61,6 +63,7 @@ export function buildProjectFundingOverview(input: FundingOverviewInput) {
     const spentCents = costs.reduce((sum, row) => sum + toCents(row.amountSpent), 0);
     const receivedCents = receipts.reduce((sum, row) => sum + toCents(row.amount), 0);
     const netReceivedCents = receipts.reduce((sum, row) => sum + toCents(row.actualNetAmount ?? row.expectedNetAmount ?? row.amount), 0);
+    const seriesCents = seriesTransfers.filter(row => row.currency === currency).reduce((sum, row) => sum + toCents(row.net), 0);
     const scheduledCents = promises.reduce((sum, row) => sum + row.promisedCents, 0);
     const assignedCents = costs.reduce((sum, row) => sum + toCents(row.amountSecured), 0);
     const linkedReceiptIds = new Set([
@@ -71,7 +74,7 @@ export function buildProjectFundingOverview(input: FundingOverviewInput) {
     const amountPendingCount = promises.filter(source => source.amountPending).length;
     const excludedPaymentCount = excludedPayments.filter(payment => payment.currency === currency).length;
     const needsReview = promises.some(source => source.reviewRequired || source.receiptMissing) || unlinkedReceivedCents > 0 || excludedPaymentCount > 0;
-    return { currency, neededCents, spentCents, receivedCents, netReceivedCents, availableCents: netReceivedCents - spentCents,
+    return { currency, neededCents, spentCents, receivedCents, netReceivedCents, seriesCents, availableCents: netReceivedCents + seriesCents - spentCents,
       promisedCents: scheduledCents, amountPendingCount, unlinkedReceivedCents, excludedPaymentCount, needsReview,
       outstandingCents: promises.reduce((sum, row) => sum + row.outstandingCents, 0),
       unlinkedAssignedCents: Math.max(0, assignedCents - scheduledCents) };

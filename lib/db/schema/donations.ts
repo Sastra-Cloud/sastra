@@ -36,6 +36,12 @@ export type DonationAllocationSnapshot = {
   mouPaymentId: string | null;
   sharedMouGroupId: string | null;
   invoiceId?: string | null;
+} | {
+  seriesId: string;
+  seriesTitle: string;
+  amount: string;
+  actualNetAmount: string;
+  refundOfId?: string | null;
 };
 
 export type DonationCsvField =

@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { usePropState } from "@/hooks/use-prop-state";
 
 type PartnerDTO = {
@@ -47,7 +48,23 @@ type ContactValues = {
   phone: string;
   role: string;
 };
-type Run = (fn: () => Promise<unknown>, ok?: string, rollback?: () => void) => void;
+type Run = (fn: () => Promise<unknown>, ok?: string, rollback?: () => void, settled?: () => void) => void;
+type SaveContact = (values: ContactValues, restoreDraft: () => void) => void;
+type ContactChange =
+  | { type: "add"; partnerId: string; contact: ContactDTO }
+  | { type: "primary"; partnerId: string; contactId: string };
+
+function applyContactChange(contacts: ContactDTO[], change: ContactChange) {
+  if (change.type === "add") return [...contacts, change.contact];
+  return contacts.map((contact) => {
+    if (contact.partnerId !== change.partnerId) return contact;
+    const isPrimary = contact.id === change.contactId;
+    return contact.isPrimary === isPrimary ? contact : { ...contact, isPrimary };
+  });
+}
+
+const contactChangeKey = (change: ContactChange) => `${change.type}:${change.partnerId}`;
+const emptyContact = { firstName: "", lastName: "", email: "", phone: "", role: "" };
 
 const inputBase = "w-full";
 
@@ -65,6 +82,11 @@ export function PartnersManager({
   const [values, setValues] = useState<PartnerValues>(emptyPartnerValues);
   const [visiblePartners, setVisiblePartners] = usePropState(partners);
   const [visibleContacts, setVisibleContacts] = usePropState(contacts);
+  const contactChanges = useOptimisticAction({
+    state: visibleContacts,
+    update: applyContactChange,
+    getKey: contactChangeKey,
+  });
 
   function addPartner(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,19 +126,60 @@ export function PartnersManager({
     });
   }
 
-  const run: Run = (fn, ok, rollback) =>
+  const run: Run = (fn, ok, rollback, settled) =>
     start(async () => {
       try {
-        await fn();
+        const result = await fn();
         router.refresh();
-        if (ok) toast.success(ok);
+        if (result && typeof result === "object" && "invoiceRefreshError" in result && typeof result.invoiceRefreshError === "string") {
+          // The directory save succeeded. Keep it visible and explain how to
+          // recover the invoice, rather than rolling back the saved address.
+          toast.error(result.invoiceRefreshError);
+        } else if (ok) toast.success(ok);
       } catch (err) {
         rollback?.();
         toast.error(
           err instanceof Error ? err.message : "Couldn't save. Please try again."
         );
+      } finally {
+        settled?.();
       }
     });
+
+  function addContact(partnerId: string, values: ContactValues, restoreDraft: () => void) {
+    const contact: ContactDTO = {
+      id: `pending-contact-${crypto.randomUUID()}`,
+      partnerId,
+      firstName: values.firstName.trim() || null,
+      lastName: values.lastName.trim() || null,
+      email: values.email.trim() || null,
+      phone: values.phone.trim() || null,
+      role: values.role.trim() || null,
+      isPrimary: false,
+    };
+    contactChanges.run({ type: "add", partnerId, contact }, () => addPartnerContact(partnerId, values), {
+      reconcile: (saved, rows) => rows.some((row) => row.id === saved.id)
+        ? rows.filter((row) => row.id !== contact.id)
+        : rows.map((row) => row.id === contact.id ? { ...row, id: saved.id } : row),
+      onSuccess: () => {
+        router.refresh();
+        toast.success("Contact added");
+      },
+      onError: restoreDraft,
+      errorMessage: "Couldn’t add the contact. Try again.",
+    });
+  }
+
+  function makePrimary(contact: ContactDTO) {
+    contactChanges.run(
+      { type: "primary", partnerId: contact.partnerId, contactId: contact.id },
+      () => setPrimaryPartnerContact(contact.id),
+      {
+        onSuccess: () => router.refresh(),
+        errorMessage: "Couldn’t change the primary contact. Try again.",
+      }
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -143,8 +206,13 @@ export function PartnersManager({
           <PartnerCard
             key={partner.id}
             partner={partner}
-            contacts={visibleContacts.filter((c) => c.partnerId === partner.id)}
+            contacts={contactChanges.state.filter((c) => c.partnerId === partner.id)
+              .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))}
             pending={pending || partner.id === creatingId}
+            addingContact={contactChanges.isPending(`add:${partner.id}`)}
+            changingPrimary={contactChanges.isPending(`primary:${partner.id}`)}
+            onAddContact={(values, restoreDraft) => addContact(partner.id, values, restoreDraft)}
+            onMakePrimary={makePrimary}
             run={run}
           />
         ))}
@@ -158,20 +226,30 @@ function PartnerCard({
   partner,
   contacts,
   pending,
+  addingContact,
+  changingPrimary,
+  onAddContact,
+  onMakePrimary,
   run,
 }: {
   partner: PartnerDTO;
   contacts: ContactDTO[];
   pending: boolean;
+  addingContact: boolean;
+  changingPrimary: boolean;
+  onAddContact: SaveContact;
+  onMakePrimary: (contact: ContactDTO) => void;
   run: Run;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [visiblePartner, setVisiblePartner] = usePropState(partner);
   const [name, setName] = useState(partner.name);
   const [website, setWebsite] = useState(partner.website ?? "");
   const [billingAddress, setBillingAddress] = useState(partner.billingAddress ?? "");
   const [notes, setNotes] = useState(partner.notes ?? "");
+  const contactsPending = addingContact || changingPrimary;
 
   if (removed) return null;
 
@@ -192,8 +270,9 @@ function PartnerCard({
             />
             <label className="grid gap-1 text-sm">Billing address
               <textarea value={billingAddress} onChange={(event) => setBillingAddress(event.target.value)} maxLength={1000} rows={3}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm" placeholder="Address used on new invoices" />
+                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm" placeholder="Address used on invoices" />
             </label>
+            <p className="text-xs text-muted-foreground">Saving also updates matching unsent project invoices. Review the updated PDF before sending.</p>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -215,13 +294,15 @@ function PartnerCard({
                     billingAddress: billingAddress.trim() || null,
                   });
                   setEditing(false);
+                  setSaving(true);
                   run(
                     () => updatePartner(partner.id, { name, website, notes, billingAddress }),
                     "Saved",
                     () => {
                       setVisiblePartner(previous);
                       setEditing(true);
-                    }
+                    },
+                    () => setSaving(false)
                   );
                 }}
               >
@@ -272,7 +353,7 @@ function PartnerCard({
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Delete partner"
-                disabled={pending}
+                disabled={pending || contactsPending}
                 onClick={async () => {
                   if ((await confirmDialog(`Delete "${partner.name}" and its contacts?`))) {
                     setRemoved(true);
@@ -290,6 +371,7 @@ function PartnerCard({
           </div>
         )}
 
+        {saving ? <p role="status" className="text-xs text-muted-foreground">Saving partner and refreshing invoices…</p> : null}
         <div className="space-y-1.5 border-t pt-3">
           {contacts.length === 0 ? (
             <p className="text-xs text-muted-foreground">No contacts yet.</p>
@@ -298,12 +380,14 @@ function PartnerCard({
               <ContactRow
                 key={contact.id}
                 contact={contact}
-                pending={pending}
+                pending={pending || contactsPending}
+                onMakePrimary={() => onMakePrimary(contact)}
                 run={run}
               />
             ))
           )}
-          <AddContact partnerId={partner.id} pending={pending} run={run} />
+          {changingPrimary ? <p role="status" className="text-xs text-muted-foreground">Saving primary contact…</p> : null}
+          <AddContact pending={pending || contactsPending} onAdd={onAddContact} />
         </div>
       </CardContent>
     </Card>
@@ -313,14 +397,17 @@ function PartnerCard({
 function ContactRow({
   contact,
   pending,
+  onMakePrimary,
   run,
 }: {
   contact: ContactDTO;
   pending: boolean;
+  onMakePrimary: () => void;
   run: Run;
 }) {
   const [editing, setEditing] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const saving = contact.id.startsWith("pending-contact-");
   const name =
     [contact.firstName, contact.lastName].filter(Boolean).join(" ") ||
     "(unnamed contact)";
@@ -360,6 +447,9 @@ function ContactRow({
         </Badge>
       ) : null}
       {meta ? <span className="text-muted-foreground">{meta}</span> : null}
+      {saving ? (
+        <span role="status" className="text-xs text-muted-foreground">Saving contact…</span>
+      ) : null}
       <div className="ml-auto flex gap-0.5">
         {!contact.isPrimary ? (
           <Button
@@ -367,8 +457,8 @@ function ContactRow({
             size="icon-xs"
             aria-label="Make primary contact"
             title="Make primary"
-            disabled={pending}
-            onClick={() => run(() => setPrimaryPartnerContact(contact.id))}
+            disabled={pending || saving}
+            onClick={onMakePrimary}
           >
             <Star className="size-3.5" />
           </Button>
@@ -377,7 +467,7 @@ function ContactRow({
           variant="ghost"
           size="icon-xs"
           aria-label="Edit contact"
-          disabled={pending}
+          disabled={pending || saving}
           onClick={() => setEditing(true)}
         >
           <Pencil className="size-3.5" />
@@ -386,7 +476,7 @@ function ContactRow({
           variant="ghost"
           size="icon-xs"
           aria-label="Remove contact"
-          disabled={pending}
+          disabled={pending || saving}
           onClick={async () => {
             if (!(await confirmDialog(`Remove ${name}?`))) return;
             setRemoved(true);
@@ -405,23 +495,21 @@ function ContactRow({
 }
 
 function AddContact({
-  partnerId,
   pending,
-  run,
+  onAdd,
 }: {
-  partnerId: string;
   pending: boolean;
-  run: Run;
+  onAdd: SaveContact;
 }) {
-  const [open, setOpen] = useState(false);
-  if (!open) {
+  const [draft, setDraft] = useState<ContactValues | null>(null);
+  if (!draft) {
     return (
       <Button
         variant="ghost"
         size="sm"
         className="text-muted-foreground"
         disabled={pending}
-        onClick={() => setOpen(true)}
+        onClick={() => setDraft(emptyContact)}
       >
         <Plus className="size-3.5" /> Add contact
       </Button>
@@ -431,11 +519,11 @@ function AddContact({
     <ContactForm
       pending={pending}
       submitLabel="Add"
-      initial={{ firstName: "", lastName: "", email: "", phone: "", role: "" }}
-      onCancel={() => setOpen(false)}
+      initial={draft}
+      onCancel={() => setDraft(null)}
       onSave={(vals) => {
-        run(() => addPartnerContact(partnerId, vals), "Contact added");
-        setOpen(false);
+        setDraft(null);
+        onAdd(vals, () => setDraft(vals));
       }}
     />
   );

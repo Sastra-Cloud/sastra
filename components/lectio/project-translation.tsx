@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { linkLectioProject, previewLectioProject, refreshLectioProject, resolveLectioReopen, disconnectLectioProject, previewLectioMapping, updateLectioMapping } from "@/lib/lectio/actions";
@@ -120,7 +121,7 @@ export function ProjectTranslation({ projectId, projectName, sourceLanguage, tar
           <div className="space-y-2"><Label htmlFor="translation-handoff">Next publishing stage</Label><select id="translation-handoff" className={selectClass} value={handoffPhaseId} onChange={e => setHandoffPhaseId(e.target.value)}>
             <option value="">Manage the handoff manually</option>{phases.filter(p => !Object.values(mapping).includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             <p className="text-xs text-muted-foreground">Creates one task per document in this phase. New translation completions notify its coordinator and fill an empty deadline; existing dates stay as set.</p></div>
-          <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-4" checked={deliverFiles} onChange={e => setDeliverFiles(e.target.checked)} /><span>Deliver completed translations to Sastra. Files attach to this project and its next-stage tasks. IDML sources deliver a DOCX translation; native IDML exports remain in Lectio.</span></label>
+          <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-1" checked={deliverFiles} onCheckedChange={setDeliverFiles} /><span>Deliver completed translations to Sastra. Files attach to this project and its next-stage tasks. IDML sources deliver a DOCX translation; native IDML exports remain in Lectio.</span></label>
           {existingUnits.length && preview.documents.length ? <fieldset className="space-y-3"><legend className="text-sm font-medium">Reuse existing project units</legend>
             <p className="text-sm text-muted-foreground">Choose an existing unit for each matching document, or create a new one. A single existing task in each mapped phase is reused with its dates, comments, time, and financial history. Lectio takes over its progress and assignment. Ambiguous task matches require review.</p>
             {preview.documents.map(doc => <div key={doc.id} className="grid gap-2 sm:grid-cols-2"><Label htmlFor={`adopt-${doc.id}`}>{doc.name}</Label><select id={`adopt-${doc.id}`} className={selectClass} value={adoptions[doc.id] || ""} onChange={e => setAdoptions(old => ({ ...old, [doc.id]: e.target.value }))}><option value="">Create a new unit</option>{existingUnits.filter(u => adoptions[doc.id] === u.id || !Object.values(adoptions).includes(u.id)).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>)}

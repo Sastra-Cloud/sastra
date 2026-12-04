@@ -17,6 +17,7 @@ import {
   type CompletionPlanningData,
 } from "@/lib/planning/actions";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogClose,
@@ -322,20 +323,15 @@ function PathDeadlines({
   }
 
   return (
-    <div className="rounded-lg border">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm font-medium"
-        onClick={() => setOpenList((v) => !v)}
-        aria-expanded={openList}
-      >
+    <Collapsible open={openList} onOpenChange={setOpenList} className="rounded-lg border">
+      <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-sm font-medium">
         <span>
           On the {groupName} path ({rows.length})
           {overdueCount > 0 ? <span className="ml-2 font-normal text-destructive">{overdueCount} overdue</span> : null}
         </span>
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", openList && "rotate-180")} />
-      </button>
-      {openList ? (
+        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-open:rotate-180 motion-reduce:transition-none" />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
         <ul className="max-h-56 divide-y overflow-y-auto border-t">
           {rows.map((b, i) => {
             const overdue = (b.deadline as string) < today;
@@ -351,7 +347,7 @@ function PathDeadlines({
             );
           })}
         </ul>
-      ) : null}
-    </div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }

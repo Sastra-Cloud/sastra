@@ -43,6 +43,10 @@ control beside a subject—in the Wiki browser or on the Wiki home page—to add
 page. The tutorial template starts with sections for an overview, prerequisites,
 steps, and troubleshooting. A blank page is also available.
 
+Use **Edit page** on a published tutorial to work on a private draft. If a draft
+already has newer changes, the button says **Edit unpublished changes**. Readers
+continue seeing the published revision until you select **Publish changes**.
+
 The editor supports headings, paragraphs, text emphasis, bulleted and numbered
 lists, checklists, quotes, code blocks, callouts, links, images, private video,
 and approved external video embeds. The file-video toolbar control uploads a
@@ -61,6 +65,19 @@ saved draft.
 
 ## Images and private video
 
+Drop files onto the editor, paste an image from your clipboard, or select
+**Add files** to choose one or more files. Images and MP4 videos are inserted
+into the page; other supported files become private download attachments.
+Uploads show their progress, and a failed upload offers **Retry upload**.
+You can keep writing while files upload. Publishing waits until uploads finish.
+The image toolbar dialog lets you supply alt text and a caption before uploading.
+
+Documents, publishing source files, archives, audio, and other supported files
+may be up to 50 MB each. They follow the same access rules as Wiki media:
+only editors can access an unpublished attachment, and teammates can download it
+after the page is published. Attached filenames are searchable; attachment
+contents are not read or indexed automatically.
+
 Images may be JPEG, PNG, or WebP and up to 20 MB. The app validates the image,
 removes its metadata, resizes oversized images, converts it to WebP, and stores
 the compressed result in private object storage. Add useful alt text when the
@@ -72,6 +89,8 @@ Mbps. Sastra checks those limits before uploading; MOV, WebM, MKV, higher-bitrat
 or otherwise incompatible videos must be converted or compressed first. Accepted
 videos upload directly to private R2 storage, and Sastra captures a first-frame
 preview so the player does not appear as a black rectangle before playback.
+The same preview and playback controls appear while editing; videos do not
+autoplay.
 
 Uploaded videos do not receive automatic captions. Captions are optional: for a video
 with speech you can upload a WebVTT caption file, or mark the video as having no
@@ -101,8 +120,11 @@ until you publish again.
 
 ## Reordering and trash
 
-Managers can use the arrow controls that appear beside subjects and pages to
-change their navigation order. Moving a page to trash removes it from the wiki
+Managers can open the **Actions** (three-dot) menu beside a subject to edit it
+or choose **Move up** or **Move down**. The page-plus and Actions controls are
+always visible. Pages have arrow controls for
+reordering; these appear when the row is hovered or focused and stay visible
+on touch devices. Moving a page to trash removes it from the wiki
 immediately after confirmation. Open **Wiki ▸ Trash** to restore it.
 
 Private media usage appears at the bottom of the Wiki home page for managers.

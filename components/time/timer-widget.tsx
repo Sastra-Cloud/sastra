@@ -99,18 +99,18 @@ export function TimerWidget() {
       ? `/projects/${active.projectSlug}/tasks`
       : "/tasks";
     return (
-      <div className="flex h-10 min-w-0 max-w-36 items-center overflow-hidden rounded-full border bg-card shadow-sm sm:max-w-72">
+      <div data-running-timer className="flex h-11 shrink-0 items-center rounded-full border bg-card shadow-sm sm:h-10 sm:max-w-72">
         <Link
           href={href}
           aria-label={`View running timer for ${active.taskTitle}`}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1 pr-1 pl-3 transition-colors hover:bg-accent/60"
+          className="flex min-w-0 flex-1 items-center gap-2 py-1 pr-1 pl-2 transition-colors sm:pl-3 hover:bg-accent/60"
           title={active.taskTitle}
         >
-          <span className="relative flex size-2.5 shrink-0" aria-hidden>
+          <span className="relative hidden size-2.5 shrink-0 sm:flex" aria-hidden>
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-70 motion-reduce:animate-none low-power:animate-none" />
             <span className="relative inline-flex size-2.5 rounded-full bg-success" />
           </span>
-          <span className="shrink-0 tabular-nums text-sm font-medium">
+          <span className="min-w-[8ch] shrink-0 text-end text-xs font-medium tabular-nums sm:text-sm">
             {formatClock(elapsed)}
           </span>
           <span className="hidden min-w-0 max-w-40 truncate text-xs text-muted-foreground sm:block lg:max-w-48">
@@ -123,7 +123,7 @@ export function TimerWidget() {
           title="Stop timer"
           onClick={stop}
           disabled={pending}
-          className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+          className="flex size-11 shrink-0 sm:mr-1 sm:size-7 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
         >
           <Square className="size-3.5 fill-current" />
         </button>

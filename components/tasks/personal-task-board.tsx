@@ -30,6 +30,7 @@ import type { MyWorkTaskRow } from "@/lib/tasks/queries";
 import { isSourceControlledTask, taskSourceLink } from "@/lib/tasks/task-source";
 import { TASK_STATUS, TASK_STATUS_ORDER, PriorityBadge } from "@/components/badges";
 import { Badge } from "@/components/ui/badge";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import { TaskAttachmentShortcut } from "@/components/tasks/task-attachment-shortcut";
 import {
@@ -144,25 +145,23 @@ export function PersonalTaskBoard({
       >
         {/* The container wraps only the board, never the fixed-position drag overlay. */}
         <div className="@container/board min-w-0 space-y-4">
-          <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 @[44rem]/board:hidden">
+          <SegmentedControl
+            aria-label="Task status"
+            value={mobileStatus}
+            onValueChange={(status) => { if (status !== null) setMobileStatus(status); }}
+            className="grid grid-cols-4 @[44rem]/board:hidden"
+          >
             {columns.map((column) => (
-              <button
+              <SegmentedControlItem
                 key={column.status}
-                type="button"
-                onClick={() => setMobileStatus(column.status)}
-                aria-pressed={mobileStatus === column.status}
-                className={cn(
-                  "min-h-10 rounded-md px-1 text-xs font-medium transition-colors",
-                  mobileStatus === column.status
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground"
-                )}
+                value={column.status}
+                className="min-h-10 px-1 text-xs transition-colors"
               >
                 <span className="block truncate">{TASK_STATUS[column.status].label}</span>
                 <span className="tabular-nums">{column.tasks.length}</span>
-              </button>
+              </SegmentedControlItem>
             ))}
-          </div>
+          </SegmentedControl>
 
           <div className="@[44rem]/board:hidden" aria-busy={pending}>
             {columns

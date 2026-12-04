@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { requireWorkspaceModule } from "@/lib/workspace/module-guard";
 import { files, invoices, projects, sponsorshipFundUses, sponsorshipLines, sponsorshipReceiptAllocations, sponsorshipReceipts, sponsorships } from "@/lib/db/schema";
 import { getEmailDraftForUser } from "@/lib/email/draft-store";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 export async function listSponsorships() {
   await requireRole("manager");
@@ -62,7 +63,10 @@ export async function getSponsorship(id: string) {
     amount: sponsorshipReceiptAllocations.amount, actualNetAmount: sponsorshipReceiptAllocations.actualNetAmount,
   }).from(sponsorshipReceiptAllocations).innerJoin(projects, eq(projects.id, sponsorshipReceiptAllocations.projectId))
     .where(inArray(sponsorshipReceiptAllocations.receiptId, receipts.map(receipt => receipt.id))) : [];
-  return { record, lines, activeInvoice, invoiceFile: (invoiceFile ?? null) as typeof invoiceFile | null, invoiceHistory, receipts, allocations, uses, draft };
+  const namedInvoiceFile = invoiceFile && activeInvoice && !activeInvoice.sourceFileId
+    ? { ...invoiceFile, originalName: generatedDocumentFilename(activeInvoice.issuerSnapshot, `invoice-${activeInvoice.invoiceNumber}`, "pdf") }
+    : invoiceFile ?? null;
+  return { record, lines, activeInvoice, invoiceFile: namedInvoiceFile as typeof invoiceFile | null, invoiceHistory, receipts, allocations, uses, draft };
 }
 
 export type SponsorshipDetail = NonNullable<Awaited<ReturnType<typeof getSponsorship>>>;

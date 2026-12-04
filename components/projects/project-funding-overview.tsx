@@ -18,7 +18,7 @@ export function ProjectFundingOverview({ funding, slug, view = "full", title = "
   quotation?: { totalCents: number; currency: string };
 }) {
   const budgetHref = `/projects/${slug}/budget?run=main`;
-  const empty = !funding.sources.length && !funding.receipts.length && !funding.excludedPayments.length && funding.balances.every(row => !row.neededCents && !row.unlinkedAssignedCents);
+  const empty = !funding.sources.length && !funding.receipts.length && !funding.excludedPayments.length && funding.balances.every(row => !row.neededCents && !row.unlinkedAssignedCents && !row.seriesCents);
   const pendingCount = funding.sources.filter(source => source.amountPending).length;
   const unlinked = funding.balances.some(balance => balance.unlinkedReceivedCents > 0);
   return <section id={id} aria-labelledby={`${id}-heading`} className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
@@ -42,7 +42,7 @@ export function ProjectFundingOverview({ funding, slug, view = "full", title = "
           </dl>
           <p className="border-t pt-3 text-xs text-muted-foreground">
             {quotation?.currency === balance.currency ? `Partner quotation ${money(quotation.totalCents, balance.currency)}. ` : `Estimated costs ${money(balance.neededCents, balance.currency)}. `}
-            {money(balance.netReceivedCents, balance.currency)} net received − {money(balance.spentCents, balance.currency)} spent = {money(balance.availableCents, balance.currency)} available.
+            {money(balance.netReceivedCents, balance.currency)} net received{balance.seriesCents ? ` + ${money(balance.seriesCents, balance.currency)} from series` : ""} − {money(balance.spentCents, balance.currency)} spent = {money(balance.availableCents, balance.currency)} available.
             {balance.unlinkedAssignedCents > 0 ? ` Another ${money(balance.unlinkedAssignedCents, balance.currency)} is assigned to costs without a linked funding source.` : ""}
           </p>
           {balance.unlinkedReceivedCents > 0 ? <p className="text-sm text-muted-foreground">{money(balance.unlinkedReceivedCents, balance.currency)} received is not linked to these promises. It is counted once in Received and Available now.</p> : null}

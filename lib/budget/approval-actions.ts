@@ -466,6 +466,169 @@ export async function requestBudgetApprovalChanges(
   return { ok: true };
 }
 
+const overrideSchema = z.object({
+  requestId: z.uuid(),
+  fingerprint: z.string().min(1),
+  reason: z.string().trim().min(1).max(2000),
+});
+
+/**
+ * Let a super admin release the current round without waiting for every
+ * approver. Approvers' own decisions stay as they left them; the round records
+ * who released it, when, and why. Only the version the super admin reviewed can
+ * be released, and a later quotation change still opens a fresh round.
+ */
+export async function overrideBudgetApproval(input: {
+  requestId: string;
+  fingerprint: string;
+  reason: string;
+}): Promise<BudgetApprovalActionResult> {
+  const { user } = await requireRole("super_admin");
+  const parsed = overrideSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues.some((issue) => issue.path[0] === "reason")
+        ? "Write why you are approving without the other approvers."
+        : "This approval request is not valid. Refresh the page and try again.",
+    };
+  }
+  const data = parsed.data;
+  const stale = {
+    error: "The quotation changed. Refresh the page and review it again.",
+  };
+
+  const loadRequest = () =>
+    db
+      .select({
+        id: budgetApprovalRequests.id,
+        status: budgetApprovalRequests.status,
+        fingerprint: budgetApprovalRequests.fingerprint,
+        requesterId: budgetApprovalRequests.requesterId,
+        projectId: budgetApprovalRequests.projectId,
+        printRunId: budgetApprovalRequests.printRunId,
+        quotationId: budgetApprovalRequests.partnerQuotationId,
+        projectTitle: projects.title,
+        projectSlug: projects.slug,
+      })
+      .from(budgetApprovalRequests)
+      .innerJoin(projects, eq(projects.id, budgetApprovalRequests.projectId))
+      .where(eq(budgetApprovalRequests.id, data.requestId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+
+  let request = await loadRequest();
+  if (!request) return { error: "Approval request not found." };
+  // Fold in any quotation edit made since the page loaded before releasing.
+  await syncBudgetApprovalState(
+    request.projectId,
+    request.printRunId,
+    request.quotationId,
+  );
+  request = await loadRequest();
+  if (
+    !request ||
+    request.status === "superseded" ||
+    request.fingerprint !== data.fingerprint
+  ) {
+    return stale;
+  }
+  if (request.status === "approved") return { ok: true };
+
+  const now = new Date();
+  let released = false as boolean;
+  let outstanding: { approverId: string; taskId: string }[] = [];
+  await db.transaction(async (tx) => {
+    const releasedRows = await tx
+      .update(budgetApprovalRequests)
+      .set({
+        status: "approved",
+        approvedAt: now,
+        overriddenById: user.id,
+        overriddenAt: now,
+        overrideReason: data.reason,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(budgetApprovalRequests.id, data.requestId),
+          eq(budgetApprovalRequests.fingerprint, data.fingerprint),
+          inArray(budgetApprovalRequests.status, [
+            "pending",
+            "changes_requested",
+          ]),
+        ),
+      )
+      .returning({ id: budgetApprovalRequests.id });
+    if (releasedRows.length === 0) return;
+    released = true;
+    outstanding = await tx
+      .select({
+        approverId: budgetApprovalAssignments.approverId,
+        taskId: budgetApprovalAssignments.taskId,
+      })
+      .from(budgetApprovalAssignments)
+      .where(
+        and(
+          eq(budgetApprovalAssignments.requestId, data.requestId),
+          ne(budgetApprovalAssignments.decision, "approved"),
+        ),
+      );
+    // The approvers no longer need to act on this version.
+    if (outstanding.length > 0) {
+      await tx
+        .update(tasks)
+        .set({ status: "done", completedAt: now, updatedAt: now })
+        .where(
+          inArray(
+            tasks.id,
+            outstanding.map((assignment) => assignment.taskId),
+          ),
+        );
+    }
+  });
+  // The round changed between the checks above and this write.
+  if (!released) {
+    const current = await loadRequest();
+    return current?.status === "approved" ? { ok: true } : stale;
+  }
+
+  await Promise.all(
+    outstanding.map((assignment) => clearOverdueNotifications(assignment.taskId)),
+  );
+  const kind = request.quotationId ? "proposal" : "budget";
+  const link = `/projects/${request.projectSlug}/budget${
+    request.printRunId ? `?run=${request.printRunId}` : ""
+  }#${request.quotationId ? `proposal-${request.quotationId}` : "budget-approval"}`;
+  const recipients = new Set(
+    [...outstanding.map((assignment) => assignment.approverId), request.requesterId].filter(
+      (id) => id !== user.id,
+    ),
+  );
+  await Promise.all(
+    [...recipients].map((userId) =>
+      notify({
+        userId,
+        type: "budget_approval_override",
+        title: `${user.name} approved the ${kind}`,
+        body: `Approved as super admin without waiting for every approver. Reason: ${data.reason}`,
+        project: request.projectTitle ?? undefined,
+        link,
+        data: { approvalRequestId: data.requestId },
+      }),
+    ),
+  );
+  await logActivity({
+    actorId: user.id,
+    projectId: request.projectId,
+    entityType: "budget_approval",
+    entityId: data.requestId,
+    action: "override",
+    summary: `Approved the current ${kind} as super admin: ${data.reason}`,
+  });
+  revalidateApprovalPaths(request.projectSlug);
+  return { ok: true };
+}
+
 /** Explicit server-action seam for clients that need to refresh stale state. */
 export async function synchronizeBudgetApproval(
   projectId: string,

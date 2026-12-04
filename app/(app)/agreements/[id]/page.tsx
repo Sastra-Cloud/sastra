@@ -1,4 +1,5 @@
 import { getMouInvoiceDetails } from "@/lib/budget/invoice-details";
+import { generatedDocumentFilename } from "@/lib/files/document-name";
 import Link from "next/link";
 import { PaymentDelivery } from "@/components/agreements/payment-delivery";
 import { AgreementInvoiceSend } from "@/components/agreements/invoice-send";
@@ -213,6 +214,7 @@ export default async function SharedMouGroupPage({
                     <SharedPaymentControls payment={payment} assignees={assignees} issuerReady={missingIssuerFields.length === 0} invoiceDefaults={invoiceDefaults[index]} />
                     {payment.deliveryRequirements?.length ? <PaymentDelivery key={`${payment.id}:${payment.deliveryConfirmedAt}`} paymentId={payment.id} requirements={payment.deliveryRequirements} initialEvidence={payment.deliveryEvidence ?? []} confirmedAt={payment.deliveryConfirmedAt} fileOptions={sourceFiles} /> : null}
                     {payment.invoiceId ? <AgreementInvoiceSend key={payment.invoiceId} invoiceId={payment.invoiceId} invoiceFileId={payment.invoiceFileId} invoiceNumber={payment.invoiceNumber ?? ""}
+                      invoiceFilename={payment.invoiceSourceFileId ? payment.invoiceOriginalName ?? undefined : generatedDocumentFilename(payment.invoiceIssuerSnapshot, `invoice-${payment.invoiceNumber}`, "pdf")}
                       recipient={payment.invoiceRecipient ?? group.contactEmail ?? ""} projectId={group.administrativeProjectId}
                       projectTitles={activeMembers.map((member) => member.title)} agreementName={group.name}
                       amountLabel={new Intl.NumberFormat(undefined, { style: "currency", currency: payment.currency, currencyDisplay: "code" }).format(Number(payment.amount))} paymentTrigger={payment.trigger}

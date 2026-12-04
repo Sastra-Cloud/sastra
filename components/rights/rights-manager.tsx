@@ -4,7 +4,7 @@ import { SectionDisclosure } from "@/components/section-disclosure";
 import { daysUntil, formatDate } from "@/lib/format";
 import { promptDialog } from "@/lib/dialog-requests";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -17,12 +17,14 @@ import {
   updateRights,
 } from "@/lib/rights/actions";
 import type { Attachment } from "@/lib/files/queries";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { FileAttachments } from "@/components/files/file-attachments";
 import { LicenseFeePayments } from "@/components/rights/license-fee-payments";
@@ -195,6 +197,7 @@ export function RightsPanel({
     f.licenseStatus as RightsStep
   );
   const overall = OVERALL[overallStatus] ?? OVERALL.none;
+  const agreementTypeLabel = useId();
   const showMou = f.agreementType !== "license_only";
   const showLicense = f.agreementType !== "mou_only";
 
@@ -359,8 +362,8 @@ export function RightsPanel({
           {/* Agreement type */}
           <SectionDisclosure title="Agreement type">
             <CardContent className="space-y-3 py-4">
-              <Label className="flex items-center gap-1.5">
-                Agreement type
+              <div className="flex items-center gap-1.5 text-sm font-medium">
+                <span id={agreementTypeLabel}>Agreement type</span>
                 <HelpTip title="Which agreement applies?">
                   <strong>MoU only</strong> — a memorandum covers everything you need
                   (e.g. non-commercial translate / eBook / audio).{" "}
@@ -369,8 +372,16 @@ export function RightsPanel({
                   sale). <strong>Commercial license only</strong> — a single paid
                   license, no MoU step.
                 </HelpTip>
-              </Label>
-              <div className="flex flex-wrap gap-2">
+              </div>
+              <RadioGroup
+                aria-labelledby={agreementTypeLabel}
+                name="agreementType"
+                orientation="horizontal"
+                className="flex-wrap"
+                value={f.agreementType}
+                disabled={!canEdit}
+                onValueChange={(value) => { if (value) set("agreementType", value); }}
+              >
                 {[
                   { v: "mou_only", l: "MoU only" },
                   { v: "mou_plus_license", l: "MoU + commercial license" },
@@ -379,26 +390,17 @@ export function RightsPanel({
                   <label
                     key={o.v}
                     className={cn(
-                      "cursor-pointer rounded-md border px-3 py-1.5 text-sm transition-colors",
+                      "flex cursor-pointer items-center rounded-md border px-3 py-1.5 text-sm transition-colors pointer-coarse:min-h-11",
                       "has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                      f.agreementType === o.v
-                        ? "border-foreground bg-secondary"
-                        : "border-input text-muted-foreground",
+                      "border-input text-muted-foreground has-data-checked:border-foreground has-data-checked:bg-secondary has-data-checked:text-foreground",
                       !canEdit && "cursor-not-allowed opacity-70"
                     )}
                   >
-                    <input
-                      type="radio"
-                      name="agreementType"
-                      className="sr-only"
-                      checked={f.agreementType === o.v}
-                      disabled={!canEdit}
-                      onChange={() => set("agreementType", o.v)}
-                    />
+                    <RadioGroupItem value={o.v} variant="sr-only" />
                     {o.l}
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
             </CardContent>
           </SectionDisclosure>
 
@@ -427,12 +429,11 @@ export function RightsPanel({
               onInitiate={() => initiate("mou")}
               slug={slug}
               extra={
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+                  <Checkbox
                     checked={f.mouCommercial}
                     disabled={!canEdit}
-                    onChange={(e) => set("mouCommercial", e.target.checked)}
+                    onCheckedChange={(checked) => set("mouCommercial", checked)}
                   />
                   This MoU grants commercial use
                 </label>
@@ -520,12 +521,11 @@ export function RightsPanel({
                   />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+                <Checkbox
                   checked={f.licenseAutoRenews}
                   disabled={!canEdit}
-                  onChange={(e) => set("licenseAutoRenews", e.target.checked)}
+                  onCheckedChange={(checked) => set("licenseAutoRenews", checked)}
                 />
                 Auto-renews
               </label>
@@ -641,12 +641,11 @@ export function RightsPanel({
                       ))}
                     </select>
                   </div>
-                  <label className="flex items-end gap-2 pb-2 text-sm">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-end gap-2 pb-2 text-sm pointer-coarse:min-h-11">
+                    <Checkbox
                       checked={f.licenseFeeRecurs}
                       disabled={!canEdit}
-                      onChange={(e) => set("licenseFeeRecurs", e.target.checked)}
+                      onCheckedChange={(checked) => set("licenseFeeRecurs", checked)}
                     />
                     Recurs on each renewal
                   </label>
@@ -676,12 +675,11 @@ export function RightsPanel({
           <SectionDisclosure id="rights-permissions" title="Formats and permission details">
             <CardContent className="space-y-4 py-4">
               <div className="flex items-center gap-1.5">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 text-sm font-medium pointer-coarse:min-h-11">
+                  <Checkbox
                     checked={f.commercialGranted}
                     disabled={!canEdit}
-                    onChange={(e) => set("commercialGranted", e.target.checked)}
+                    onCheckedChange={(checked) => set("commercialGranted", checked)}
                   />
                   We hold commercial rights
                 </label>
@@ -709,12 +707,11 @@ export function RightsPanel({
                     ["formatAudio", "Audio"],
                     ["formatVideo", "Video"],
                   ] as const).map(([k, l]) => (
-                    <label key={k} className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
+                    <label key={k} className="flex items-center gap-1.5 pointer-coarse:min-h-11">
+                      <Checkbox
                         checked={f[k]}
                         disabled={!canEdit}
-                        onChange={(e) => set(k, e.target.checked)}
+                        onCheckedChange={(checked) => set(k, checked)}
                       />
                       {l}
                     </label>

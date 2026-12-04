@@ -98,7 +98,7 @@ export function GuidedSteps({
   };
 
   return (
-    <div ref={rootRef} className={cn("scroll-mt-32 space-y-6", className)}>
+    <div ref={rootRef} className={cn("@container/steps scroll-mt-32 space-y-6", className)}>
       <Stepper steps={steps} current={current} onStepClick={setCurrent} />
 
       {keepMounted ? (
@@ -111,32 +111,41 @@ export function GuidedSteps({
         <div className="min-w-0">{step?.content}</div>
       )}
 
-      <div className={cn("flex flex-wrap items-center justify-between gap-3 border-t pt-4", footerClassName)}>
-        <div className="flex items-center gap-2">
-          {current > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setCurrent(current - 1)}
-              disabled={finishing}
-            >
-              <ArrowLeft className="size-4" />
-              Back
-            </Button>
-          ) : null}
-          {onSkip ? (
-            <Button
-              type="button"
-              variant="link"
-              className="px-1 text-muted-foreground"
-              onClick={onSkip}
-              disabled={finishing}
-            >
-              {skipLabel}
-            </Button>
-          ) : null}
-        </div>
-        <Button type="button" onClick={goNext} disabled={!canContinue}>
+      <div
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t pt-4 @min-[28rem]/steps:grid-cols-[auto_minmax(0,1fr)_auto]",
+          footerClassName
+        )}
+      >
+        {current > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="col-start-1 row-start-1 justify-self-start"
+            onClick={() => setCurrent(current - 1)}
+            disabled={finishing}
+          >
+            <ArrowLeft className="size-4" />
+            Back
+          </Button>
+        ) : null}
+        {onSkip ? (
+          <Button
+            type="button"
+            variant="link"
+            className="col-span-2 col-start-1 row-start-2 justify-self-start px-1 text-muted-foreground @min-[28rem]/steps:col-span-1 @min-[28rem]/steps:col-start-2 @min-[28rem]/steps:row-start-1"
+            onClick={onSkip}
+            disabled={finishing}
+          >
+            {skipLabel}
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          className="col-start-2 row-start-1 justify-self-end @min-[28rem]/steps:col-start-3"
+          onClick={goNext}
+          disabled={!canContinue}
+        >
           {finishing && isLast ? (
             <>
               <Loader2 className="size-4 animate-spin" />

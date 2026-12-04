@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   AlertTriangle,
   Info,
+  FileDown,
   Lightbulb,
 } from "lucide-react";
 
@@ -178,6 +179,8 @@ function renderNode(
           ) : null}
         </figure>
       );
+    case "wikiFile":
+      return <p key={key}><a className="wiki-file-attachment" href={`/api/wiki/media/${String(node.attrs?.mediaId ?? "")}/download`} download><FileDown aria-hidden="true" className="size-4 shrink-0" />{String(node.attrs?.name ?? "Download file")}</a></p>;
     case "externalEmbed":
       return <ExternalEmbed key={key} node={node} />;
     case "doc":
