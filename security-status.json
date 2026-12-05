@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "Sastra-Cloud/sastra",
+  "checkedAt": "2026-12-05T19:24:19.812Z",
+  "refs": {
+    "main": {
+      "status": "passed",
+      "checkedAt": "2026-12-05T19:24:17Z",
+      "commit": "9c776b676922b2ff042ef7ed74171eb2e24812b2"
+    },
+    "v0.9.0": {
+      "status": "passed",
+      "checkedAt": "2026-12-05T19:24:18Z",
+      "commit": "9c776b676922b2ff042ef7ed74171eb2e24812b2"
+    },
+    "v0.8.0": {
+      "status": "failed",
+      "checkedAt": "2026-12-05T19:24:18Z",
+      "commit": "27f7348324143017dc4c02e73d0a8606e7d14950"
+    },
+    "v0.7.0": {
+      "status": "failed",
+      "checkedAt": "2026-12-05T19:24:19Z",
+      "commit": "da75e4fb32734c9f31b93dbbe1c0eb0d00aa2a5f"
+    }
+  },
+  "latestRelease": "v0.9.0"
+}
