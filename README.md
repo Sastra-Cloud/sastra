@@ -10,5 +10,5 @@ The Sastra source code, releases and issue tracker now live at
 
 If you run an older release, update the image path from
 `ghcr.io/sastra-cloud/sastra` to `ghcr.io/gathered-type/sastra` when you
-upgrade to 0.9.1 or later. The upgrade notes are in the
-[0.9.1 release](https://github.com/Gathered-Type/sastra/releases/tag/v0.9.1).
+upgrade. The upgrade notes are with the
+[latest release](https://github.com/Gathered-Type/sastra/releases).
